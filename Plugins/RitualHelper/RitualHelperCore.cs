@@ -32,23 +32,29 @@ namespace RitualHelper
         private const int UiElementItemAddressOffset = 0x4E0;
 
         // Signature strings that only render while the ritual tribute shop is open.
-        private static readonly string[] RitualSignatureTexts = { "Rituals Remaining", "tribute to the king" };
+        private static readonly string[] RitualSignatureTexts =
+        {
+            "Rituals Remaining", "tribute to the king", "恩賜之物", "恩赐之物", "向王上貢", "向王上贡",
+            "剩餘祭祀", "剩余祭祀", "剩餘儀式", "剩余仪式",
+        };
 
         private MethodInfo? readUiOffsetMethod;
         private MethodInfo? readStdVectorMethod;
         private MethodInfo? readIntPtrMethod;
         private object? handleObj;
-        private bool wasRitualWindowOpen;
         private Dictionary<string, string>? customNamesCache;
         private int selectedLeagueIndex = -1;
         private bool iconsReloadPending;
         private int? pendingSoundPlayback;
         private readonly List<PriceLabelDraw> cachedPriceLabels = new();
         private readonly Dictionary<string, double> sessionStablePriceChaos = new(StringComparer.OrdinalIgnoreCase);
-        private object? uiParentsObj;
+        private IntPtr observedRoot, observedArea, activeGrid;
+        private string observedHash = string.Empty;
+        private bool observedController;
+        private static readonly int[] ControllerGridPath = { 21, 2, 1, 18, 0, 14 };
+        private static readonly int[] KeyboardGridPath = { 76, 13 };
         private DateTime nextPriceRecomputeUtc = DateTime.MinValue;
 
-        // BFS fallback: only runs when the fast index chain is structurally broken (post-patch).
         private IntPtr scannedGridAddr = IntPtr.Zero;
         private DateTime nextScanUtc = DateTime.MinValue;
 
@@ -300,64 +306,34 @@ namespace RitualHelper
                 }
 
                 var gameUiAddr = Core.States.InGameStateObject.GameUi.Address;
-                var rootOffsetObj = this.readUiOffsetMethod!.Invoke(this.handleObj, new object[] { gameUiAddr });
-                if (rootOffsetObj is not UiElementBaseOffset rootOffset)
+                var area = Core.States.InGameStateObject.CurrentAreaInstance;
+                var controller = Core.GHSettings.EnableControllerMode;
+                if (gameUiAddr != observedRoot || area.Address != observedArea ||
+                    area.AreaHash != observedHash || controller != observedController)
                 {
-                    return;
+                    ResetWindow();
+                    observedRoot = gameUiAddr;
+                    observedArea = area.Address;
+                    observedHash = area.AreaHash;
+                    observedController = controller;
                 }
 
-                var mainChildrenObj = this.readStdVectorMethod!.Invoke(this.handleObj, new object[] { rootOffset.ChildrensPtr });
-                if (mainChildrenObj is not IntPtr[] mainChildren)
+                if (gameUiAddr == IntPtr.Zero) return;
+                var grid = IntPtr.Zero;
+                if (!Settings.ForceBfsFallback)
+                    grid = ResolveGrid(gameUiAddr, controller ? ControllerGridPath : KeyboardGridPath);
+                if (grid == IntPtr.Zero)
+                    TryScanRitualWindowThrottled(gameUiAddr, out grid);
+
+                if (activeGrid != grid)
                 {
-                    return;
+                    ClearLabels();
+                    activeGrid = grid;
                 }
 
-                // FAST PATH: fixed index chain root.children[76].children[13] = ritual window.
-                // Cheap but brittle to UI patches; if the chain is structurally broken we fall back
-                // to the signature BFS (TryScanRitualWindowThrottled) below.
-                var ritualWindowAddr = IntPtr.Zero;
-                var fastChainValid = false;
-                if (mainChildren.Length > 76 &&
-                    this.readUiOffsetMethod.Invoke(this.handleObj, new object[] { mainChildren[76] }) is UiElementBaseOffset child76Offset &&
-                    this.readStdVectorMethod.Invoke(this.handleObj, new object[] { child76Offset.ChildrensPtr }) is IntPtr[] child76Children &&
-                    child76Children.Length > 13)
-                {
-                    ritualWindowAddr = child76Children[13];
-                    fastChainValid = true;
-                }
-
-                var haveWindow = false;
-                var ritualWindowOpen = false;
-                UiElementBaseOffset ritualWindowOffset = default;
-
-                if (!this.Settings.ForceBfsFallback && fastChainValid &&
-                    this.readUiOffsetMethod.Invoke(this.handleObj, new object[] { ritualWindowAddr }) is UiElementBaseOffset fastOffset)
-                {
-                    ritualWindowOffset = fastOffset;
-                    haveWindow = true;
-                    ritualWindowOpen = UiElementBaseFuncs.IsVisibleChecker(fastOffset.Flags);
-                }
-                else if (this.TryScanRitualWindowThrottled(gameUiAddr, out var scanAddr) &&
-                         this.readUiOffsetMethod.Invoke(this.handleObj, new object[] { scanAddr }) is UiElementBaseOffset scanOffset)
-                {
-                    // Fast chain broke (post-patch); the BFS located the reward grid by signature text.
-                    ritualWindowOffset = scanOffset;
-                    haveWindow = true;
-                    ritualWindowOpen = true; // a grid with reward items was found -> shop is open
-                }
-
-                if (!ritualWindowOpen && this.wasRitualWindowOpen)
-                {
-                    this.alertedItemsThisSession.Clear();
-                    this.sessionStablePriceChaos.Clear();
-                    this.cachedPriceLabels.Clear();
-                    this.nextPriceRecomputeUtc = DateTime.MinValue;
-                }
-
-                this.wasRitualWindowOpen = ritualWindowOpen;
-
-                if (haveWindow && ritualWindowOpen && this.Settings.ShowOverlay)
-                    this.DrawRitualPrices(ritualWindowOffset);
+                if (grid != IntPtr.Zero && Settings.ShowOverlay &&
+                    readUiOffsetMethod!.Invoke(handleObj, new object[] { grid }) is UiElementBaseOffset window)
+                    DrawRitualPrices(window);
             }
             catch { }
 
@@ -398,9 +374,6 @@ namespace RitualHelper
             var priceLabels = this.cachedPriceLabels;
             priceLabels.Clear();
 
-            this.uiParentsObj ??= PluginUiElementReflection.CreateParents();
-            var parentsObj = this.uiParentsObj;
-
             for (var i = 0; i < itemUiElements.Length; i++)
             {
                 var itemUiOffsetObj = this.readUiOffsetMethod!.Invoke(this.handleObj, new object[] { itemUiElements[i] });
@@ -410,10 +383,6 @@ namespace RitualHelper
                 }
 
                 if (!UiElementBaseFuncs.IsVisibleChecker(itemUiOffset.Flags)) continue;
-
-                object? uiElementObj = parentsObj == null
-                    ? null
-                    : PluginUiElementReflection.CreateUiElement(itemUiElements[i], parentsObj);
 
                 var ptrObj = this.readIntPtrMethod!.Invoke(this.handleObj, new object[] { itemUiElements[i] + UiElementItemAddressOffset });
                 var ptr = ptrObj is IntPtr intPtr ? intPtr : IntPtr.Zero;
@@ -426,7 +395,7 @@ namespace RitualHelper
                 var itemRarity = Rarity.Normal;
                 List<string>? memoryMods = null;
 
-                if (ptr != IntPtr.Zero)
+                if (PluginUiElementReflection.TryValidateItemAddress(ptr, out _, out _))
                 {
                     var itemInstance = ItemModHelper.ReadFreshItem(ptr);
                     if (itemInstance != null && !string.IsNullOrEmpty(itemInstance.Path))
@@ -496,10 +465,8 @@ namespace RitualHelper
                     }
                 }
 
-                if (uiElementObj == null) continue;
-
-                var screenPos = (Vector2)PluginUiElementReflection.UiElementPositionProperty!.GetValue(uiElementObj)!;
-                var size = (Vector2)PluginUiElementReflection.UiElementSizeProperty!.GetValue(uiElementObj)!;
+                if (!PluginUiElementReflection.TryGetAbsoluteRect(itemUiElements[i], out var screenPos, out var size))
+                    continue;
 
                 var mods = memoryMods;
                 itemName = this.ResolveItemDisplayName(itemName, internalNameOnly);
@@ -527,7 +494,7 @@ namespace RitualHelper
 
                 var priceChaos = this.StabilizeSessionPrice(internalNameOnly, priceInfo.PriceChaos);
 
-                if (this.Settings.MinDisplayExalted > 0f)
+                if (!this.Settings.DiagnosePricing && this.Settings.MinDisplayExalted > 0f)
                 {
                     var (exValue, _) = PoeNinjaPriceFetcher.GetDisplayPrice(
                         new PoeNinjaPrice { PriceChaos = priceChaos }, 1);
@@ -628,13 +595,46 @@ namespace RitualHelper
             AlertSoundPlayer.Play(soundType);
         }
 
-        // FALLBACK window finder, used only when the fast index chain is broken (post-patch) or when
-        // ForceBfsFallback is set. The expensive BFS runs ONCE; the found grid address is then reused
-        // every frame for as long as it keeps validating (no errors, still visible, still holds items).
-        // Only when the cached address goes stale do we re-walk the tree (throttled).
+        private void ClearLabels()
+        {
+            alertedItemsThisSession.Clear();
+            sessionStablePriceChaos.Clear();
+            cachedPriceLabels.Clear();
+            pendingSoundPlayback = null;
+            nextPriceRecomputeUtc = DateTime.MinValue;
+        }
+
+        private void ResetWindow()
+        {
+            activeGrid = scannedGridAddr = IntPtr.Zero;
+            nextScanUtc = DateTime.MinValue;
+            ClearLabels();
+        }
+
+        // Resolve from this frame's root. Never retain an old layout's child pointers.
+        private IntPtr ResolveGrid(IntPtr root, int[] path)
+        {
+            var current = root;
+            foreach (var index in path)
+            {
+                if (readUiOffsetMethod!.Invoke(handleObj, new object[] { current }) is not UiElementBaseOffset node ||
+                    node.Self != current || !UiElementBaseFuncs.IsVisibleChecker(node.Flags) ||
+                    readStdVectorMethod!.Invoke(handleObj, new object[] { node.ChildrensPtr }) is not IntPtr[] children ||
+                    index >= children.Length || children[index] == IntPtr.Zero)
+                    return IntPtr.Zero;
+                current = children[index];
+            }
+            return IsValidRewardGrid(current, root) ? current : IntPtr.Zero;
+        }
+
+        private bool IsRewardTile(IntPtr tile) =>
+            tile != IntPtr.Zero &&
+            readIntPtrMethod!.Invoke(handleObj, new object[] { tile + UiElementItemAddressOffset }) is IntPtr item &&
+            PluginUiElementReflection.TryValidateItemAddress(item, out _, out _);
+
         private bool TryScanRitualWindowThrottled(IntPtr gameUiRoot, out IntPtr gridAddr)
         {
-            if (this.scannedGridAddr != IntPtr.Zero && this.IsValidRewardGrid(this.scannedGridAddr))
+            if (this.scannedGridAddr != IntPtr.Zero && this.IsValidRewardGrid(this.scannedGridAddr, gameUiRoot))
             {
                 gridAddr = this.scannedGridAddr;
                 return true;
@@ -642,6 +642,8 @@ namespace RitualHelper
 
             // Cached path is gone/invalid (window closed, UI rebuilt, or a read failed): re-discover,
             // throttled so a closed-window poll doesn't re-walk the tree every frame.
+            if (this.scannedGridAddr != IntPtr.Zero)
+                this.nextScanUtc = DateTime.MinValue;
             this.scannedGridAddr = IntPtr.Zero;
             var now = DateTime.UtcNow;
             if (now >= this.nextScanUtc)
@@ -656,7 +658,7 @@ namespace RitualHelper
 
         // Cheap per-frame revalidation of a cached grid address: it must still read as a visible
         // UiElement that holds at least one item-slot tile (entity at +0x4E0). Any read failure => invalid.
-        private bool IsValidRewardGrid(IntPtr gridAddr)
+        private bool IsValidRewardGrid(IntPtr gridAddr, IntPtr root)
         {
             try
             {
@@ -668,9 +670,20 @@ namespace RitualHelper
                     return false;
                 }
 
+                var parent = off.ParentPtr;
+                for (int depth = 0; parent != root && depth < 32; depth++)
+                {
+                    if (parent == IntPtr.Zero ||
+                        readUiOffsetMethod.Invoke(handleObj, new object[] { parent }) is not UiElementBaseOffset ancestor ||
+                        ancestor.Self != parent || !UiElementBaseFuncs.IsVisibleChecker(ancestor.Flags))
+                        return false;
+                    parent = ancestor.ParentPtr;
+                }
+                if (parent != root || off.Self != gridAddr) return false;
+
                 foreach (var t in tiles)
                 {
-                    if (this.readIntPtrMethod!.Invoke(this.handleObj, new object[] { t + UiElementItemAddressOffset }) is IntPtr p && p != IntPtr.Zero)
+                    if (IsRewardTile(t))
                     {
                         return true;
                     }
@@ -696,7 +709,7 @@ namespace RitualHelper
             var queue = new Queue<IntPtr>();
             var visited = new HashSet<IntPtr>();
             queue.Enqueue(gameUiRoot);
-            var sigEl = IntPtr.Zero;
+            var signatures = new List<IntPtr>();
 
             while (queue.Count > 0 && visited.Count < 20000)
             {
@@ -710,27 +723,27 @@ namespace RitualHelper
                     foreach (var k in kids) queue.Enqueue(k);
                 }
 
-                if (sigEl == IntPtr.Zero && this.MatchesRitualSignature(el))
+                if (this.MatchesRitualSignature(el))
                 {
-                    sigEl = el;
+                    signatures.Add(el);
                 }
             }
 
-            if (sigEl == IntPtr.Zero) return IntPtr.Zero;
-
-            // Walk up from the signature element; at each ancestor look for the reward grid.
-            var cur = sigEl;
-            for (var up = 0; up < 8; up++)
+            // Controller action hints duplicate the shop text in a separate HUD branch.
+            // Prefer a grid next to any matching label before checking more distant ancestors.
+            for (var up = 0; up < 8 && signatures.Count != 0; up++)
             {
-                var grid = this.FindRewardGridChild(cur);
-                if (grid != IntPtr.Zero) return grid;
-                if (this.readUiOffsetMethod.Invoke(this.handleObj, new object[] { cur }) is not UiElementBaseOffset o ||
-                    o.ParentPtr == IntPtr.Zero)
+                var parents = new HashSet<IntPtr>();
+                foreach (var cur in signatures)
                 {
-                    break;
+                    if (cur == gameUiRoot) continue;
+                    var grid = this.FindRewardGridChild(cur);
+                    if (grid != IntPtr.Zero && IsValidRewardGrid(grid, gameUiRoot)) return grid;
+                    if (this.readUiOffsetMethod.Invoke(this.handleObj, new object[] { cur }) is UiElementBaseOffset o &&
+                        o.ParentPtr != IntPtr.Zero)
+                        parents.Add(o.ParentPtr);
                 }
-
-                cur = o.ParentPtr;
+                signatures = new List<IntPtr>(parents);
             }
 
             return IntPtr.Zero;
@@ -739,7 +752,7 @@ namespace RitualHelper
         private bool MatchesRitualSignature(IntPtr element)
         {
             var text = this.ReadUiElementText(element);
-            if (text.Length < 6) return false;
+            if (text.Length == 0) return false;
             foreach (var sig in RitualSignatureTexts)
             {
                 if (text.Contains(sig, StringComparison.OrdinalIgnoreCase)) return true;
@@ -749,7 +762,7 @@ namespace RitualHelper
         }
 
         // Among a parent's direct children, the one whose own children are mostly item-slot tiles
-        // (item entity at +0x4E0). Returns the best (>=2 tiles) or zero. Excludes the flask bar by
+        // (item entity at +0x4E0). Returns the best (>=1 item) or zero. Excludes the flask bar by
         // virtue of being reached from the shop-signature ancestor, not the HUD.
         private IntPtr FindRewardGridChild(IntPtr parent)
         {
@@ -764,6 +777,7 @@ namespace RitualHelper
             foreach (var c in children)
             {
                 if (this.readUiOffsetMethod.Invoke(this.handleObj, new object[] { c }) is not UiElementBaseOffset coff ||
+                    !UiElementBaseFuncs.IsVisibleChecker(coff.Flags) ||
                     this.readStdVectorMethod.Invoke(this.handleObj, new object[] { coff.ChildrensPtr }) is not IntPtr[] tiles ||
                     tiles.Length is < 1 or > 16)
                 {
@@ -773,13 +787,13 @@ namespace RitualHelper
                 var items = 0;
                 foreach (var t in tiles)
                 {
-                    if (this.readIntPtrMethod!.Invoke(this.handleObj, new object[] { t + UiElementItemAddressOffset }) is IntPtr p && p != IntPtr.Zero)
+                    if (IsRewardTile(t))
                     {
                         items++;
                     }
                 }
 
-                if (items >= 2 && items > bestItems && items * 2 >= tiles.Length)
+                if (items > bestItems && items * 2 >= tiles.Length)
                 {
                     best = c;
                     bestItems = items;
@@ -964,11 +978,8 @@ namespace RitualHelper
 
         public override void OnDisable()
         {
-            this.wasRitualWindowOpen = false;
+            ResetWindow();
             this.handleObj = null;
-            this.uiParentsObj = null;
-            this.cachedPriceLabels.Clear();
-            this.alertedItemsThisSession.Clear();
         }
 
         public override void OnEnable(bool isGameOpened)
