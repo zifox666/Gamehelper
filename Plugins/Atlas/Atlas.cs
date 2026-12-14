@@ -4071,7 +4071,7 @@
             var sb = new StringBuilder();
             sb.Append(lineId);
             foreach (var g in committed) sb.Append(';').Append(g.X).Append(',').Append(g.Y);
-            var sig = sb.ToString();
+            var sig = sb.Append('#').Append((int)GameHelper.Localization.OverlayLocalization.CurrentLanguage).ToString();
             if (sig == ritualPredSig && ritualPredCache != null)
                 return ritualPredCache;
 
@@ -4152,7 +4152,7 @@
                         var (first, second) = PredictMods(lineId, cc, (uint)i, pool, secondChance);
                         if (!string.IsNullOrEmpty(first))
                         {
-                            result[cand] = second == null ? first : first + "\n" + second;
+                            result[cand] = second == null ? PreviewReward(first) : PreviewReward(first) + "\n" + PreviewReward(second);
                             budget--;
                         }
                         var childSet = new HashSet<StdTuple2D<int>>(cset) { cand };
@@ -4181,6 +4181,8 @@
             public List<string> ShortMods;        // 1st mod per picked node (aligned with Nodes[i+1])
             public List<string> ShortMods2;       // 2nd mod per picked node (null = single-mod)
             public string PathLine;               // "Bastille  >  Headland  >  …"
+            public (double Chaos, int Unknown, int Effects) Price;
+            public string DisplayLine;
             public string ModsLine;               // "+25% Tribute   -   Exalted Orbs x2 + Omen: … "
             public int Weight;                    // sum of user reward weights over the chain's mods
         }
@@ -4213,6 +4215,10 @@
         // Compact reward label for chain rows / route pills ("4 Exalted Orbs" → "Exalted Orbs x4").
         // Pattern-based over the known RitualAtlasLineMods texts; unknown texts pass through.
         private static readonly Dictionary<string, string> shortModCache = new();
+
+        private readonly RitualPlanner.RewardPrices rewardPrices = new();
+        private string RewardLabel(string label) => L("atlas.reward." + label, label);
+        private string PreviewReward(string raw) => L("atlas.reward." + ShortModLabel(raw), raw);
 
         private static string ShortModLabel(string text)
         {
@@ -4299,7 +4305,7 @@
                             continue;   // filter pseudo-entry, not a rollable reward
                         ImGui.TableNextRow();
                         ImGui.TableNextColumn();
-                        ImGui.TextUnformatted(opt);
+                        ImGui.TextUnformatted(RewardLabel(opt));
                         ImGui.TableNextColumn();
                         int w = Settings.RitualRewardWeights.TryGetValue(opt, out var cur) ? cur : 0;
                         ImGui.SetNextItemWidth(-1);
@@ -4339,9 +4345,13 @@
                 }
 
                 c.Weight = w;
+                c.Price = rewardPrices.Sum(c.ShortMods, c.ShortMods2);
+                c.DisplayLine = null;
             }
 
-            plannerChains.Sort((a, b) => a.Weight != b.Weight
+            plannerChains.Sort((a, b) => Settings.SortRitualByPrice && a.Price.Chaos != b.Price.Chaos
+                ? b.Price.Chaos.CompareTo(a.Price.Chaos)
+                : a.Weight != b.Weight
                 ? b.Weight.CompareTo(a.Weight)
                 : string.Compare(a.PathLine, b.PathLine, StringComparison.OrdinalIgnoreCase));
             plannerChainsWeightsVersion = plannerWeightsVersion;
@@ -4414,7 +4424,7 @@
                 sigSb.Append(';').Append(g.X).Append(',').Append(g.Y);
             foreach (var g in roots)
                 sigSb.Append('|').Append(g.X).Append(',').Append(g.Y);
-            var sig = sigSb.ToString();
+            var sig = sigSb.Append('#').Append((int)GameHelper.Localization.OverlayLocalization.CurrentLanguage).ToString();
             if (sig == plannerSig)
                 return;
             plannerSig = sig;
@@ -4495,8 +4505,8 @@
                     shorts.Add(s);
                     shorts2.Add(s2);
                     if (modSb.Length > 0) modSb.Append("   -   ");
-                    modSb.Append(s);
-                    if (s2 != null) modSb.Append(" + ").Append(s2);
+                    modSb.Append(RewardLabel(s));
+                    if (s2 != null) modSb.Append(" + ").Append(RewardLabel(s2));
                 }
 
                 plannerChains.Add(new PlannerChain
@@ -4693,8 +4703,8 @@
                     if (!centers.TryGetValue(c.Nodes[i], out var pc))
                         continue;
                     var label = c.ShortMods2[i - 1] == null
-                        ? c.ShortMods[i - 1]
-                        : c.ShortMods[i - 1] + " + " + c.ShortMods2[i - 1];
+                        ? RewardLabel(c.ShortMods[i - 1])
+                        : RewardLabel(c.ShortMods[i - 1]) + " + " + RewardLabel(c.ShortMods2[i - 1]);
                     var ts = ImGui.CalcTextSize(label);
                     var pad = new Vector2(4, 2) * uiScale;
                     var pos = new Vector2(pc.X - ts.X * 0.5f, pc.Y - ts.Y - 12f * uiScale);
@@ -4726,7 +4736,13 @@
             // roll; a chain matches when ANY selected reward is in it. Stored as '|'-joined
             // short labels so it survives restarts.
             EnsureRewardOptions();
-            if (plannerChainsWeightsVersion != plannerWeightsVersion)
+            bool refreshed = rewardPrices.Refresh(DllDirectory);
+            bool changedOrder = ImGui.Checkbox(L("atlas.price_sort", "Sort by estimated total"), ref Settings.SortRitualByPrice);
+            ImGui.SameLine();
+            ImGui.TextDisabled(rewardPrices.League == null ? L("atlas.price_wait", "Waiting for price cache") :
+                $"{rewardPrices.League} · {rewardPrices.Updated.ToLocalTime():MM-dd HH:mm}");
+            ImGui.TextDisabled(L("atlas.price_hint", "D = Divine, C = Chaos. Effects and unspecified uniques excluded. Unnumbered items count as one."));
+            if (refreshed || changedOrder || plannerChainsWeightsVersion != plannerWeightsVersion)
                 this.SortPlannerChains();   // weights edited in settings — re-rank the cached chains
             var selected = new HashSet<string>(
                 (Settings.RitualRewardFilter ?? string.Empty)
@@ -4734,7 +4750,7 @@
                 StringComparer.OrdinalIgnoreCase);
             string preview = selected.Count == 0
                 ? this.L("atlas.planner_filter_hint", "filter by desired rewards (any match shows the path)…")
-                : string.Join(", ", plannerRewardOptions.Where(selected.Contains));
+                : string.Join(", ", plannerRewardOptions.Where(selected.Contains).Select(RewardLabel));
             ImGui.SetNextItemWidth(MathF.Max(120f, ImGui.GetContentRegionAvail().X - 70f));
             bool filterChanged = false;
             if (ImGui.BeginCombo("##plannerFilter", preview, ImGuiComboFlags.HeightLargest))
@@ -4742,7 +4758,7 @@
                 foreach (var opt in plannerRewardOptions)
                 {
                     bool on = selected.Contains(opt);
-                    if (ImGui.Checkbox(opt, ref on))
+                    if (ImGui.Checkbox(RewardLabel(opt) + "###reward_" + opt, ref on))
                     {
                         if (on) selected.Add(opt);
                         else selected.Remove(opt);
@@ -4831,10 +4847,13 @@
                 if (c.Weight != 0)
                 {
                     ImGui.SameLine();
-                    ImGui.TextDisabled($"[{c.Weight:+0;-0}]");
+                    ImGui.TextDisabled($"[{L("atlas.weight_label", "Weight")} {c.Weight:+0;-0}]");
                 }
 
-                ImGui.TextColored(modColor, c.ModsLine);
+                c.DisplayLine ??= c.ModsLine + "    |    " + rewardPrices.Format(c.Price, L);
+                ImGui.PushStyleColor(ImGuiCol.Text, modColor);
+                ImGui.TextWrapped(c.DisplayLine);
+                ImGui.PopStyleColor();
                 ImGui.EndGroup();
                 ImGui.Separator();
             }

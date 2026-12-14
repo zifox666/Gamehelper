@@ -119,6 +119,7 @@ namespace Atlas
         // Persisted reward wish-list for the planner window: '|'-joined short reward labels picked
         // in the filter dropdown, OR-matched (a chain is shown when ANY selected reward is in it).
         public string RitualRewardFilter = string.Empty;
+        public bool SortRitualByPrice;
 
         // Font scale for the "Head of the king Rewards" planner window (ImGui.SetWindowFontScale).
         // 1.0 = normal; the settings slider ranges 0.5–3.0.

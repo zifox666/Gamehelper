@@ -77,6 +77,7 @@ namespace Atlas2
         public bool ShowHideoutRewardsWindow;
         public bool ShowHideoutRewardLabels = true;
         public string RitualRewardFilter = string.Empty;
+        public bool SortRitualByPrice;
         public float RitualPlannerFontScale = 1f;
         // Nullable so a config written before market defaults existed can be migrated once,
         // without repopulating weights after a user deliberately clears them.
