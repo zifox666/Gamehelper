@@ -2185,6 +2185,17 @@ namespace StashUtility
             return false;
         }
 
+        internal static int ReadWaystoneTier(string path, string displayName)
+        {
+            // The client localizes the label, but Metadata/Items/Maps/MapKeyTier15 is stable.
+            var match = System.Text.RegularExpressions.Regex.Match(
+                path, @"(?:MapKeyTier|Waystone(?:Tier)?)([0-9]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (!match.Success)
+                match = System.Text.RegularExpressions.Regex.Match(
+                    displayName ?? string.Empty, @"(?:Tier|階級|阶级|等階|等阶)\s*([0-9]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return int.TryParse(match.Groups[1].Value, out var tier) ? tier : 0;
+        }
+
         private void EvaluateAndHighlightItem(Item item, Vector2 pos, Vector2 size)
         {
             if (item == null) return;
@@ -2223,22 +2234,7 @@ namespace StashUtility
 
             if (isWaystone && Settings.HideNormalWaystones && rarity == GameHelper.RemoteEnums.Rarity.Normal) return;
 
-            int tier = 0;
-            if (isWaystone)
-            {
-                var tierMatch = System.Text.RegularExpressions.Regex.Match(name, @"Tier\s*(\d+)");
-                if (tierMatch.Success && int.TryParse(tierMatch.Groups[1].Value, out var parsedTier))
-                {
-                    tier = parsedTier;
-                }
-                else
-                {
-                    var pathMatch = System.Text.RegularExpressions.Regex.Match(path, @"Waystone(\d+)");
-                    if (pathMatch.Success) int.TryParse(pathMatch.Groups[1].Value, out tier);
-                }
-
-                if (tier < Settings.MinTier) return;
-            }
+            if (isWaystone && ReadWaystoneTier(path, name) < Settings.MinTier) return;
 
             bool isBad = false;
             bool isGood = false;
