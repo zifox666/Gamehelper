@@ -90,6 +90,10 @@ namespace RitualHelper
 
         private static readonly Dictionary<string, string> DefaultPathBasenames = new(StringComparer.OrdinalIgnoreCase)
         {
+            // Existing caches and ninja-only feeds may lack the game's metadata IDs.
+            ["omenonannulremovesuffixes"] = "Omen of Dextral Annulment",
+            ["omenonannulremoveprefixes"] = "Omen of Sinistral Annulment",
+            ["omenonannulremovetwomods"] = "Omen of Greater Annulment",
             ["goldenuniquecharm"] = "Rite of Passage",
             ["silveruniquecharm"] = "The Fall of the Axe",
             ["stoneuniquecharm"] = "For Utopia",
@@ -695,6 +699,9 @@ namespace RitualHelper
                         AddFlatPrice(flat, item["ItemMetadata"]?["name"]?.ToString(), price);
                         AddFlatPrice(flat, item["ItemMetadata"]?["base_type"]?.ToString(), price);
                         IndexPathName(pathNames, item["ApiId"]?.ToString(), text);
+                        // The localized shop label can include a third-party price suffix.
+                        // Index the item's language-independent ID alongside its icon.
+                        IndexPathName(pathNames, item["BaseItemTypeId"]?.ToString()?.Split('/').LastOrDefault(), text);
                         IndexPathName(pathNames, ExtractIconBasename(item["IconUrl"]?.ToString()), text);
                     }
                 }
