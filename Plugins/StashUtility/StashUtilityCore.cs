@@ -342,6 +342,10 @@ namespace StashUtility
             Risk("MapMonsterDamageAsChaos", "chaos", "Extra chaos damage");
             ImGui.SameLine();
             Risk("MapMonstersElementalPenetration", "penetration", "Elemental penetration");
+            Risk("MapSpreadBurningGround", "ignited_ground", "Ignited ground");
+            ImGui.SameLine();
+            Risk("MapMonsterStunAilmentThreshold", "ailment_threshold", "Monster ailment and stun thresholds");
+            ImGuiHelper.ToolTip(T("threshold_hint", "Monsters have increased ailment and stun thresholds."));
             ImGui.Checkbox(T("only", "Flag only maps meeting the limits"), ref Settings.FilterBadModsOnlyOnHighlighted);
             ImGui.TextWrapped(T("legend", "Dangerous maps use the warning border. The counts include warnings. Expert mode also contains tablets, jewels and display settings."));
 
@@ -353,7 +357,8 @@ namespace StashUtility
                 Settings.FilterGreatEffect || Settings.FilterGreatDropChance || Settings.FilterGreatExplicitMods ||
                 Settings.FilterGreatMaxExplicitMods || Settings.GoodModPatterns.Count > 0 ||
                 Settings.BadModPatterns.Any(id => id is not ("MapPlayerRecoveryRate" or "MapPlayerMaximumResists" or
-                    "MapPlayerTemporalChains" or "MapMonsterAdditionalProjectiles" or "MapMonsterDamageAsChaos" or "MapMonstersElementalPenetration")))
+                    "MapPlayerTemporalChains" or "MapMonsterAdditionalProjectiles" or "MapMonsterDamageAsChaos" or "MapMonstersElementalPenetration" or
+                    "MapSpreadBurningGround" or "MapMonsterStunAilmentThreshold")))
                 ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), T("advanced", "Additional expert rules are active."));
         }
 
