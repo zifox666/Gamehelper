@@ -11,6 +11,10 @@ namespace GameHelper.Plugin
     {
         public sealed record Slot(IntPtr Element, IntPtr Address, string Path, Vector2 Position, Vector2 Size, bool Inventory)
         {
+            // Stagger checks for in-place crafting/stack changes across several refreshes.
+            internal long RefreshAt { get; init; }
+            internal Vector2 Relative { get; init; }
+            internal IntPtr Parent { get; init; }
             private Item? item;
             public Item? ReadItem()
             {
@@ -37,7 +41,10 @@ namespace GameHelper.Plugin
             long now = Environment.TickCount64;
             if (key == current && now < refreshAt) return slots;
 
-            var result = new List<Slot>();
+            var previous = new Dictionary<IntPtr, Slot>(slots.Count);
+            if (key == current)
+                foreach (var slot in slots) previous[slot.Element] = slot;
+            var result = new List<Slot>(slots.Count);
             var visited = new HashSet<IntPtr>();
             var items = new HashSet<IntPtr>();
             if (controller)
@@ -86,7 +93,7 @@ namespace GameHelper.Plugin
             }
 
             key = current;
-            refreshAt = now + 100;
+            refreshAt = now + (result.Count == 0 ? 100 : 135);
             slots = result;
             return slots;
 
@@ -101,11 +108,25 @@ namespace GameHelper.Plugin
                         queue.Enqueue(child);
                     if (data.UnscaledSize.X <= 0 || data.UnscaledSize.Y <= 0) continue;
                     var ptr = Core.Process.Handle.ReadMemory<IntPtr>(el + 0x4E0);
-                    if (ptr == IntPtr.Zero || items.Contains(ptr) ||
-                        !PluginUiElementReflection.TryValidateItemAddress(ptr, out var path, out _) ||
+                    if (ptr == IntPtr.Zero || items.Contains(ptr)) continue;
+                    var relative = new Vector2(data.RelativePosition.X, data.RelativePosition.Y);
+                    if (previous.TryGetValue(el, out var old) && old.Address == ptr &&
+                        old.Inventory == inventory && old.Relative == relative &&
+                        old.Parent == data.ParentPtr && now < old.RefreshAt)
+                    {
+                        items.Add(ptr);
+                        result.Add(old);
+                        continue;
+                    }
+                    if (!PluginUiElementReflection.TryValidateItemAddress(ptr, out var path, out _) ||
                         !PluginUiElementReflection.TryGetAbsoluteRect(el, out var pos, out var size)) continue;
                     items.Add(ptr);
-                    result.Add(new Slot(el, ptr, path, pos, size, inventory));
+                    // Spread the first refresh over five ticks, then keep the cadence.
+                    var delay = old?.Address == ptr ? 675 : 135 * (1 + result.Count % 5);
+                    result.Add(new Slot(el, ptr, path, pos, size, inventory)
+                    {
+                        RefreshAt = now + delay, Relative = relative, Parent = data.ParentPtr,
+                    });
                 }
             }
         }

@@ -31,6 +31,8 @@ namespace StashValue
     {
         private IReadOnlyList<VisibleStashSlots.Slot>? lastSnapshot;
         private readonly List<SlotInfo> priced = new();
+        private readonly Dictionary<VisibleStashSlots.Slot, string> priceLabels = new(ReferenceEqualityComparer.Instance);
+        private DateTime pricedAt;
 
         private string SettingPathname => Path.Join(this.DllDirectory, "config", "settings.txt");
 
@@ -71,6 +73,7 @@ namespace StashValue
         {
             lastSnapshot = null;
             priced.Clear();
+            priceLabels.Clear();
         }
 
         /// <inheritdoc/>
@@ -228,15 +231,22 @@ namespace StashValue
             var snapshot = VisibleStashSlots.Read();
             if (!ReferenceEquals(snapshot, lastSnapshot))
             {
+                var fetched = PoeNinjaPriceFetcher.LastFetchUtc;
+                var previous = new Dictionary<VisibleStashSlots.Slot, string>(priceLabels, ReferenceEqualityComparer.Instance);
+                priceLabels.Clear();
                 priced.Clear();
                 foreach (var slot in snapshot)
                 {
                     if (!Settings.ShowDebugInfo && !(slot.Inventory ? Settings.ShowInventoryOverlay : Settings.ShowOverlay)) continue;
-                    var item = slot.ReadItem();
-                    string value = string.Empty;
-                    if (item != null && !TryPriceItem(item, out value)) value = string.Empty;
+                    if (!previous.TryGetValue(slot, out var value) || Core.IsSettingsMenuOpen || pricedAt != fetched)
+                    {
+                        var item = slot.ReadItem();
+                        if (item == null || !TryPriceItem(item, out value)) value = string.Empty;
+                    }
+                    priceLabels[slot] = value;
                     priced.Add(new SlotInfo(slot.Address, slot.Position, slot.Size, value, slot.Inventory));
                 }
+                pricedAt = fetched;
                 lastSnapshot = snapshot;
             }
             DrawSlots(priced);

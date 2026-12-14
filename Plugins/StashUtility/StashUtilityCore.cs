@@ -83,6 +83,9 @@ namespace StashUtility
 
         public override void OnDisable()
         {
+            previousSnapshot = null;
+            marks.Clear();
+            drawings.Clear();
         }
 
         public override void OnEnable(bool isGameOpened)
@@ -265,8 +268,109 @@ namespace StashUtility
             ImGui.PopID();
         }
 
+        private int stashMaps, stashHits, bagMaps, bagHits;
+
+        private void DrawSimpleWaystones()
+        {
+            string T(string key, string fallback) => PluginText.T("stashutility.simple." + key, fallback);
+            ImGui.Checkbox(PluginText.T("stashutility.enable_waystone_manager", "Enable Waystone Manager"), ref Settings.EnableWaystoneManager);
+            if (!Settings.EnableWaystoneManager) return;
+
+            ImGui.SameLine();
+            ImGui.Checkbox(T("outline", "Draw borders"), ref Settings.ShowModBorder);
+            ImGui.SameLine();
+            ImGui.Checkbox(T("normal", "Hide normal"), ref Settings.HideNormalWaystones);
+            if (stashMaps + bagMaps > 0)
+                ImGui.TextColored(new Vector4(0.4f, 0.85f, 1f, 1f),
+                    PluginText.F("stashutility.simple.matches", "Matched   Stash {0}/{1}     Bag {2}/{3}", stashHits, stashMaps, bagHits, bagMaps));
+            else
+                ImGui.TextDisabled(T("empty", "Open a tab containing waystones to see matches."));
+
+            ImGui.SeparatorText(T("quick", "Quick filters"));
+            void Preset(int mods, int rarity, int pack)
+            {
+                Settings.FilterMinExplicitMods = mods > 0;
+                Settings.FilterMinItemRarity = rarity > 0;
+                Settings.FilterMinPackSize = pack > 0;
+                if (mods > 0) Settings.MinExplicitMods = mods;
+                if (rarity > 0) Settings.MinItemRarity = rarity;
+                if (pack > 0) Settings.MinPackSize = pack;
+                Settings.FilterMaxRevives = false;
+            }
+
+            if (ImGui.Button(T("reset", "Clear thresholds"))) Preset(0, 0, 0);
+            ImGui.SameLine();
+            if (ImGui.Button(T("six", "6+ mods"))) Preset(6, 0, 0);
+            ImGui.SameLine();
+            if (ImGui.Button(T("rare", "Rarity 80%+"))) Preset(0, 80, 0);
+            ImGui.SameLine();
+            if (ImGui.Button(T("pack", "Pack size 20%+"))) Preset(0, 0, 20);
+            ImGui.TextWrapped(T("preset_hint", "Presets replace the four optional limits below. Tier and marked modifiers stay unchanged."));
+
+            float width = Math.Clamp(ImGui.GetContentRegionAvail().X * 0.46f, 100f, 320f);
+            ImGui.SetNextItemWidth(width);
+            ImGui.SliderInt(T("tier", "Minimum tier"), ref Settings.MinTier, 1, 16, "T%d");
+            void Limit(string id, string label, ref bool enabled, ref int value, int max, bool percent = false)
+            {
+                ImGui.Checkbox("##toggle" + id, ref enabled);
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(Math.Max(50, width - ImGui.GetFrameHeight() - ImGui.GetStyle().ItemInnerSpacing.X));
+                if (ImGui.SliderInt(label, ref value, 0, max, percent ? "%d%%" : "%d")) enabled = true;
+            }
+            Limit("mods", T("minmods", "Minimum explicit mods"), ref Settings.FilterMinExplicitMods, ref Settings.MinExplicitMods, 10);
+            Limit("rarity", T("minrarity", "Minimum item rarity"), ref Settings.FilterMinItemRarity, ref Settings.MinItemRarity, 200, true);
+            Limit("pack", T("minpack", "Minimum pack size"), ref Settings.FilterMinPackSize, ref Settings.MinPackSize, 100, true);
+            Limit("revives", T("revives", "Maximum revives"), ref Settings.FilterMaxRevives, ref Settings.MaxRevivesAvailable, 5);
+
+            ImGui.SeparatorText(T("risk", "Flag dangerous modifiers"));
+            void Risk(string id, string key, string fallback)
+            {
+                bool flagged = Settings.BadModPatterns.Contains(id);
+                if (ImGui.Checkbox(T(key, fallback), ref flagged))
+                {
+                    if (flagged) Settings.BadModPatterns.Add(id);
+                    else Settings.BadModPatterns.Remove(id);
+                }
+            }
+            Risk("MapPlayerRecoveryRate", "recovery", "Less recovery");
+            ImGui.SameLine();
+            Risk("MapPlayerMaximumResists", "resists", "Lower max resistances");
+            ImGui.SameLine();
+            Risk("MapPlayerTemporalChains", "chains", "Temporal Chains");
+            Risk("MapMonsterAdditionalProjectiles", "projectiles", "Extra projectiles");
+            ImGui.SameLine();
+            Risk("MapMonsterDamageAsChaos", "chaos", "Extra chaos damage");
+            ImGui.SameLine();
+            Risk("MapMonstersElementalPenetration", "penetration", "Elemental penetration");
+            ImGui.Checkbox(T("only", "Flag only maps meeting the limits"), ref Settings.FilterBadModsOnlyOnHighlighted);
+            ImGui.TextWrapped(T("legend", "Dangerous maps use the warning border. The counts include warnings. Expert mode also contains tablets, jewels and display settings."));
+
+            if (Settings.FilterMaxExplicitMods || Settings.FilterMaxItemRarity || Settings.FilterMaxPackSize ||
+                Settings.FilterMinMonsterRarity || Settings.FilterMaxMonsterRarity ||
+                Settings.FilterMinMonsterEffectiveness || Settings.FilterMaxMonsterEffectiveness ||
+                Settings.FilterMinWaystoneDropChance || Settings.FilterMaxWaystoneDropChance ||
+                Settings.FilterGreatRarity || Settings.FilterGreatPackSize || Settings.FilterGreatMonstRarity ||
+                Settings.FilterGreatEffect || Settings.FilterGreatDropChance || Settings.FilterGreatExplicitMods ||
+                Settings.FilterGreatMaxExplicitMods || Settings.GoodModPatterns.Count > 0 ||
+                Settings.BadModPatterns.Any(id => id is not ("MapPlayerRecoveryRate" or "MapPlayerMaximumResists" or
+                    "MapPlayerTemporalChains" or "MapMonsterAdditionalProjectiles" or "MapMonsterDamageAsChaos" or "MapMonstersElementalPenetration")))
+                ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), T("advanced", "Additional expert rules are active."));
+        }
+
         public override void DrawSettings()
         {
+            if (ImGui.RadioButton(PluginText.T("stashutility.simple.mode", "Simple mode"), !Settings.ExpertWaystoneMode))
+                Settings.ExpertWaystoneMode = false;
+            ImGui.SameLine();
+            if (ImGui.RadioButton(PluginText.T("stashutility.expert.mode", "Expert mode"), Settings.ExpertWaystoneMode))
+                Settings.ExpertWaystoneMode = true;
+            ImGui.Separator();
+            if (!Settings.ExpertWaystoneMode)
+            {
+                DrawSimpleWaystones();
+                return;
+            }
+
             ImGui.Checkbox(PluginText.T("stashutility.show_in_bg", "Show Overlay When Game in Background"), ref Settings.ShowOverlayInBackground);
             ImGuiHelper.ToolTip(PluginText.T("stashutility.show_in_bg_tooltip", "If checked, the waystone highlights will remain visible even when the game window is in the background."));
 
@@ -1312,19 +1416,17 @@ namespace StashUtility
                 var visible = VisibleStashSlots.Read();
                 if (visible.Count > 0)
                 {
-                    foreach (var slot in visible)
-                    {
-                        if (!slot.Path.Contains("MapKey", StringComparison.OrdinalIgnoreCase) &&
-                            !slot.Path.Contains("Waystone", StringComparison.OrdinalIgnoreCase) &&
-                            !slot.Path.Contains("TowerAugment", StringComparison.OrdinalIgnoreCase) &&
-                            !slot.Path.Contains("Tablet", StringComparison.OrdinalIgnoreCase) &&
-                            !slot.Path.Contains("Jewel", StringComparison.OrdinalIgnoreCase)) continue;
-                        var item = slot.ReadItem();
-                        if (item != null) EvaluateAndHighlightItem(item, slot.Position, slot.Size);
-                    }
+                    DrawVisibleSlots(visible);
                 }
                 else
                 {
+                    stashMaps = stashHits = bagMaps = bagHits = 0;
+                    if (previousSnapshot != null)
+                    {
+                        previousSnapshot = null;
+                        marks.Clear();
+                        drawings.Clear();
+                    }
                     // Preserve custom tab paths and legacy split-screen layouts.
                     DrawLegacyPanels(gameUi);
                 }
@@ -2196,11 +2298,57 @@ namespace StashUtility
             return int.TryParse(match.Groups[1].Value, out var tier) ? tier : 0;
         }
 
+        private static readonly Models.WaystoneMod[] WaystoneDefs =
+            Data.ModDatabase.AllWaystoneMods.OrderByDescending(d => d.Id.Length).ToArray();
+        private static readonly Models.TabletMod[] TabletDefs =
+            Data.ModDatabase.AllTabletMods.OrderByDescending(d => d.Id.Length).ToArray();
+
+        private readonly record struct Mark(bool IsTablet, bool IsJewel, bool Bad, bool Great, Rarity Rarity);
+        private readonly Dictionary<VisibleStashSlots.Slot, Mark?> marks = new(ReferenceEqualityComparer.Instance);
+        private readonly List<(Mark Mark, Vector2 Pos, Vector2 Size)> drawings = new();
+        private IReadOnlyList<VisibleStashSlots.Slot> previousSnapshot;
+
+        private void DrawVisibleSlots(IReadOnlyList<VisibleStashSlots.Slot> visible)
+        {
+            if (!ReferenceEquals(previousSnapshot, visible))
+            {
+                var previous = new Dictionary<VisibleStashSlots.Slot, Mark?>(marks, ReferenceEqualityComparer.Instance);
+                marks.Clear();
+                drawings.Clear();
+                stashMaps = stashHits = bagMaps = bagHits = 0;
+                foreach (var slot in visible)
+                {
+                    if (!slot.Path.Contains("MapKey", StringComparison.OrdinalIgnoreCase) &&
+                        !slot.Path.Contains("Waystone", StringComparison.OrdinalIgnoreCase) &&
+                        !slot.Path.Contains("TowerAugment", StringComparison.OrdinalIgnoreCase) &&
+                        !slot.Path.Contains("Tablet", StringComparison.OrdinalIgnoreCase) &&
+                        !slot.Path.Contains("Jewel", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!previous.TryGetValue(slot, out var mark) || Core.IsSettingsMenuOpen || Settings.EnableDebugProbe)
+                        mark = EvaluateItem(slot.ReadItem(), slot.Position, slot.Size);
+                    if (slot.Path.Contains("MapKey", StringComparison.OrdinalIgnoreCase) ||
+                        slot.Path.Contains("Waystone", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (slot.Inventory) { bagMaps++; if (mark.HasValue) bagHits++; }
+                        else { stashMaps++; if (mark.HasValue) stashHits++; }
+                    }
+                    marks[slot] = mark;
+                    if (mark.HasValue) drawings.Add((mark.Value, slot.Position, slot.Size));
+                }
+                previousSnapshot = visible;
+            }
+            foreach (var drawing in drawings) DrawMark(drawing.Mark, drawing.Pos, drawing.Size);
+        }
+
         private void EvaluateAndHighlightItem(Item item, Vector2 pos, Vector2 size)
         {
-            if (item == null) return;
+            if (EvaluateItem(item, pos, size) is Mark mark) DrawMark(mark, pos, size);
+        }
 
-            if (!item.TryGetComponent<Base>(out var baseComponent)) return;
+        private Mark? EvaluateItem(Item item, Vector2 pos, Vector2 size)
+        {
+            if (item == null) return null;
+
+            if (!item.TryGetComponent<Base>(out var baseComponent)) return null;
 
             var name = baseComponent.BaseItemName;
             var path = item.Path;
@@ -2210,11 +2358,11 @@ namespace StashUtility
             bool isTablet = (!string.IsNullOrEmpty(name) && name.Contains("Tablet")) || path.Contains("TowerAugment", StringComparison.OrdinalIgnoreCase) || path.Contains("Tablet", StringComparison.OrdinalIgnoreCase);
             bool isJewel = (!string.IsNullOrEmpty(name) && (name.Contains("Jewel") || name == "Sapphire" || name == "Ruby" || name == "Emerald" || name == "Diamond" || name.Contains("Time-Lost"))) || path.Contains("Metadata/Items/Jewels", StringComparison.OrdinalIgnoreCase) || path.Contains("Jewel", StringComparison.OrdinalIgnoreCase) || (!string.IsNullOrEmpty(internalNameStr) && internalNameStr.Contains("Jewel", StringComparison.OrdinalIgnoreCase));
 
-            if (!isWaystone && !isTablet && !isJewel) return;
+            if (!isWaystone && !isTablet && !isJewel) return null;
 
-            if (isWaystone && !Settings.EnableWaystoneManager) return;
-            if (isTablet && !Settings.EnableTabletManager) return;
-            if (isJewel && !Settings.EnableJewelManager) return;
+            if (isWaystone && !Settings.EnableWaystoneManager) return null;
+            if (isTablet && !Settings.EnableTabletManager) return null;
+            if (isJewel && !Settings.EnableJewelManager) return null;
 
             if (Settings.EnableDebugProbe && !freezeHoveredWaystone)
             {
@@ -2232,9 +2380,9 @@ namespace StashUtility
                 rarity = modsComponent.Rarity;
             }
 
-            if (isWaystone && Settings.HideNormalWaystones && rarity == GameHelper.RemoteEnums.Rarity.Normal) return;
+            if (isWaystone && Settings.HideNormalWaystones && rarity == GameHelper.RemoteEnums.Rarity.Normal) return null;
 
-            if (isWaystone && ReadWaystoneTier(path, name) < Settings.MinTier) return;
+            if (isWaystone && ReadWaystoneTier(path, name) < Settings.MinTier) return null;
 
             bool isBad = false;
             bool isGood = false;
@@ -2303,8 +2451,7 @@ namespace StashUtility
 
                     if (isWaystone)
                     {
-                        var def = Data.ModDatabase.AllWaystoneMods
-                            .OrderByDescending(d => d.Id.Length)
+                        var def = WaystoneDefs
                             .FirstOrDefault(d => mod.name.Contains(d.Id, StringComparison.OrdinalIgnoreCase));
 
                         if (def != null)
@@ -2367,8 +2514,7 @@ namespace StashUtility
 
                         if (Settings.TabletProfiles != null && Settings.TabletProfiles.TryGetValue(tabletType, out var profile))
                         {
-                            var def = Data.ModDatabase.AllTabletMods
-                                .OrderByDescending(d => d.Id.Length)
+                            var def = TabletDefs
                                 .FirstOrDefault(d => mod.name.Contains(d.Id, StringComparison.OrdinalIgnoreCase)
                                     || (d.Id.StartsWith("Tower", StringComparison.OrdinalIgnoreCase) && mod.name.Contains(d.Id.Substring(5), StringComparison.OrdinalIgnoreCase)));
 
@@ -2553,12 +2699,19 @@ namespace StashUtility
                 if (Settings.FilterMaxExplicitMods && explicitModsCount > Settings.MaxExplicitMods) passesNumericalFilters = false;
             }
 
-            if ((isTablet || isJewel) && !isBad && !isGood) return;
+            if ((isTablet || isJewel) && !isBad && !isGood) return null;
 
-            if (isWaystone && Settings.FilterBadModsOnlyOnHighlighted && !passesNumericalFilters) return;
+            if (isWaystone && Settings.FilterBadModsOnlyOnHighlighted && !passesNumericalFilters) return null;
 
-            if (!isBad && !passesNumericalFilters) return;
+            if (!isBad && !passesNumericalFilters) return null;
 
+            return new Mark(isTablet, isJewel, isBad, isGreat, rarity);
+        }
+
+        private void DrawMark(Mark mark, Vector2 pos, Vector2 size)
+        {
+            var (isTablet, isJewel, isBad, isGreat, rarity) = mark;
+            bool isWaystone = !isTablet && !isJewel;
             float scale = size.X / 52.0f;
             float margin = Settings.BorderMargin * scale; // Adaptive margin for 4K scaling where bounding boxes overlap
             float activeBorderThickness = 0f;
@@ -2570,7 +2723,7 @@ namespace StashUtility
                 return;
             }
 
-            if (showModBorder && (isBad || isGood || passesNumericalFilters))
+            if (showModBorder)
             {
                 Vector4 borderCol = isJewel
                     ? (isBad ? Settings.JewelBadColor : Settings.JewelGoodColor)

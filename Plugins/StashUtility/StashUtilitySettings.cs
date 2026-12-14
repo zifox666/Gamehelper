@@ -7,6 +7,7 @@ namespace StashUtility
     public sealed class StashUtilitySettings : IPSettings
     {
         // General
+        public bool ExpertWaystoneMode = false;
         public bool EnableWaystoneManager = true;
         public bool EnableTabletManager = true;
         public bool EnableTabletUI = true;
