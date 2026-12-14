@@ -31,7 +31,8 @@ namespace StashValue
         public int PriceSource = 1; // Default to Poe2Scout
 
         /// <summary>PoE2 league name for price lookups.</summary>
-        public string League = "Runes of Aldur";
+        public string League = "Conquerors of Wraeclast";
+        public bool LeagueMigrated;
 
         /// <summary>Automatic price refresh interval in minutes.</summary>
         public int RefreshIntervalMin = 5;

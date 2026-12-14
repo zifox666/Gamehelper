@@ -1,0 +1,22 @@
+{
+  "plugin.description": "Displays poe.ninja or poe2scout prices over stash and inventory items.",
+  "stashvalue.show_stash": "Show stash item prices",
+  "stashvalue.show_inventory": "Show inventory item prices",
+  "stashvalue.hide_hover": "Hide price when hovering item",
+  "stashvalue.min_threshold": "Min Price Threshold",
+  "stashvalue.debug": "Show Debug Info (Draw Boxes & Diagnostics)",
+  "stashvalue.display_currency": "Display Currency",
+  "stashvalue.chaos": "Chaos",
+  "stashvalue.exalted": "Exalted",
+  "stashvalue.divine": "Divine",
+  "stashvalue.font_scale": "Font Scale",
+  "stashvalue.offset_x": "Horizontal Offset",
+  "stashvalue.offset_y": "Vertical Offset",
+  "stashvalue.text_color": "Text Color",
+  "stashvalue.price_source": "Price Source",
+  "stashvalue.league": "League",
+  "stashvalue.refresh_interval": "Refresh interval (min)",
+  "stashvalue.refresh_now": "Refresh prices now",
+  "stashvalue.loading": "Loading...",
+  "stashvalue.loaded": "{0} items | {1} min ago"
+}

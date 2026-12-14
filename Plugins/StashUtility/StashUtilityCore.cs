@@ -1309,182 +1309,24 @@ namespace StashUtility
 
             if (Settings.EnableWaystoneManager || Settings.EnableTabletManager || Settings.EnableJewelManager)
             {
-                bool isCoopMode = Core.GHSettings.EnableControllerMode && gameUi.LeftPanel.Address != IntPtr.Zero;
-
-                if (isCoopMode)
+                var visible = VisibleStashSlots.Read();
+                if (visible.Count > 0)
                 {
-                    coopDebug.IsCoopMode = true;
-                    coopDebug.P1LeftPanel = gameUi.LeftPanel.Address;
-                    coopDebug.P2RightPanel = gameUi.RightPanel.Address;
-
-                    // Player 1 (LeftPanel)
-                    if (gameUi.LeftPanel.Address != IntPtr.Zero && IsElementVisible(gameUi.LeftPanel.Address))
+                    foreach (var slot in visible)
                     {
-                        this.currentUiParentsObj = this.uiParentsObj;
-
-                        // 1. Player 1 inventory: LeftPanel -> 3 -> 0 -> 0 -> 1 -> 0 -> 2
-                        // Check inventory panel container (3 -> 0 -> 0 -> 1) is visible first
-                        var invPanelContainerP1 = ResolvePath(gameUi.LeftPanel.Address, new int[] { 3, 0, 0, 1 });
-                        var inventoryGridRoot = (invPanelContainerP1 != IntPtr.Zero && IsElementVisible(invPanelContainerP1))
-                            ? ResolvePath(invPanelContainerP1, new int[] { 0, 2 })
-                            : IntPtr.Zero;
-                        if (inventoryGridRoot != IntPtr.Zero)
-                        {
-                            ProcessNormalTab(inventoryGridRoot);
-                        }
-
-                        // 2. Player 1 stash tabs: LeftPanel -> 3 -> 0 -> 0 -> 0 -> 2
-                        // Check the stash panel container (3 -> 0 -> 0 -> 0) is visible before processing stash tabs
-                        var stashPanelContainerP1 = ResolvePath(gameUi.LeftPanel.Address, new int[] { 3, 0, 0, 0 });
-                        var stashTabsContainer = (stashPanelContainerP1 != IntPtr.Zero && IsElementVisible(stashPanelContainerP1))
-                            ? ResolvePath(stashPanelContainerP1, new int[] { 2 })
-                            : IntPtr.Zero;
-                        if (stashTabsContainer != IntPtr.Zero)
-                        {
-                            ProcessCoopStashTabs(stashTabsContainer, 1);
-                        }
-                        else
-                        {
-                            coopDebug.P1StashTabsContainer = IntPtr.Zero;
-                            coopDebug.P1Status = stashPanelContainerP1 == IntPtr.Zero
-                                ? "Stash panel container path resolution failed (LeftPanel -> 3 -> 0 -> 0 -> 0)"
-                                : "Stash panel is not visible (closed)";
-                        }
-                    }
-                    else
-                    {
-                        coopDebug.P1Status = gameUi.LeftPanel.Address == IntPtr.Zero ? "LeftPanel address is null" : "LeftPanel is not visible";
-                    }
-
-                    // Player 2 (RightPanel)
-                    if (gameUi.RightPanel.Address != IntPtr.Zero && IsElementVisible(gameUi.RightPanel.Address))
-                    {
-                        this.currentUiParentsObj = this.uiParentsObjP2;
-
-                        // 1. Player 2 inventory: RightPanel -> 3 -> 0 -> 0 -> 1 -> 0 -> 2
-                        // Check inventory panel container (3 -> 0 -> 0 -> 1) is visible first
-                        var invPanelContainerP2 = ResolvePath(gameUi.RightPanel.Address, new int[] { 3, 0, 0, 1 });
-                        var inventoryGridRoot = (invPanelContainerP2 != IntPtr.Zero && IsElementVisible(invPanelContainerP2))
-                            ? ResolvePath(invPanelContainerP2, new int[] { 0, 2 })
-                            : IntPtr.Zero;
-                        if (inventoryGridRoot != IntPtr.Zero)
-                        {
-                            ProcessNormalTab(inventoryGridRoot);
-                        }
-
-                        // 2. Player 2 stash tabs: RightPanel -> 3 -> 0 -> 0 -> 0 -> 2
-                        // Check the stash panel container (3 -> 0 -> 0 -> 0) is visible before processing stash tabs
-                        var stashPanelContainerP2 = ResolvePath(gameUi.RightPanel.Address, new int[] { 3, 0, 0, 0 });
-                        var stashTabsContainerP2 = (stashPanelContainerP2 != IntPtr.Zero && IsElementVisible(stashPanelContainerP2))
-                            ? ResolvePath(stashPanelContainerP2, new int[] { 2 })
-                            : IntPtr.Zero;
-                        if (stashTabsContainerP2 != IntPtr.Zero)
-                        {
-                            ProcessCoopStashTabs(stashTabsContainerP2, 2);
-                        }
-                        else
-                        {
-                            coopDebug.P2StashTabsContainer = IntPtr.Zero;
-                            coopDebug.P2Status = stashPanelContainerP2 == IntPtr.Zero
-                                ? "Stash panel container path resolution failed (RightPanel -> 3 -> 0 -> 0 -> 0)"
-                                : "Stash panel is not visible (closed)";
-                        }
-                    }
-                    else
-                    {
-                        coopDebug.P2Status = gameUi.RightPanel.Address == IntPtr.Zero ? "RightPanel address is null" : "RightPanel is not visible";
+                        if (!slot.Path.Contains("MapKey", StringComparison.OrdinalIgnoreCase) &&
+                            !slot.Path.Contains("Waystone", StringComparison.OrdinalIgnoreCase) &&
+                            !slot.Path.Contains("TowerAugment", StringComparison.OrdinalIgnoreCase) &&
+                            !slot.Path.Contains("Tablet", StringComparison.OrdinalIgnoreCase) &&
+                            !slot.Path.Contains("Jewel", StringComparison.OrdinalIgnoreCase)) continue;
+                        var item = slot.ReadItem();
+                        if (item != null) EvaluateAndHighlightItem(item, slot.Position, slot.Size);
                     }
                 }
                 else
                 {
-                    coopDebug.IsCoopMode = false;
-                    spDebug.LeftPanel = gameUi.LeftPanel.Address;
-                    this.currentUiParentsObj = this.uiParentsObj;
-
-                    // Resolve Path
-                    int[] pathIndices;
-                    try
-                    {
-                        pathIndices = Settings.PathString.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                            .Select(int.Parse)
-                            .ToArray();
-                    }
-                    catch
-                    {
-                        lock (probeLog)
-                        {
-                            probeLog.Clear();
-                            probeLog.Add("Error: Path String is not in a valid format (must be comma-separated integers)");
-                        }
-                        return;
-                    }
-
-                    int[] stashTabsContainerPath;
-                    if (pathIndices.Length >= 12 && pathIndices[pathIndices.Length - 4] == 0 && pathIndices[pathIndices.Length - 3] == 0 && pathIndices[pathIndices.Length - 2] == 0 && pathIndices[pathIndices.Length - 1] == 1)
-                    {
-                        // Fragment stash tab layout (e.g. 2,0,0,0,0,1,1,40,0,0,0,1)
-                        stashTabsContainerPath = pathIndices.Take(pathIndices.Length - 5).ToArray();
-                    }
-                    else if (pathIndices.Length >= 9 && pathIndices[pathIndices.Length - 2] == 0 && pathIndices[pathIndices.Length - 1] == 1)
-                    {
-                        // Waystone stash tab layout (e.g. 2,0,0,0,1,1,45,0,1)
-                        stashTabsContainerPath = pathIndices.Take(pathIndices.Length - 3).ToArray();
-                    }
-                    else
-                    {
-                        // Fallback / default behavior
-                        stashTabsContainerPath = pathIndices.Length >= 6 
-                            ? pathIndices.Take(6).ToArray() 
-                            : new int[] { 2, 0, 0, 0, 1, 1 };
-                    }
-
-                    spDebug.StashTabsPath = string.Join(",", stashTabsContainerPath);
-                    var stashTabsContainer = ResolvePath(gameUi.LeftPanel.Address, stashTabsContainerPath);
-                    if (stashTabsContainer == IntPtr.Zero)
-                    {
-                        // Fallback 1: Try default waystone/normal stash tabs container path (2,0,0,0,1,1)
-                        var fbPath1 = new int[] { 2, 0, 0, 0, 1, 1 };
-                        stashTabsContainer = ResolvePath(gameUi.LeftPanel.Address, fbPath1);
-                        if (stashTabsContainer != IntPtr.Zero)
-                        {
-                            stashTabsContainerPath = fbPath1;
-                            spDebug.StashTabsPath = string.Join(",", fbPath1) + " (Fallback Waystone/Normal)";
-                        }
-                        else
-                        {
-                            // Fallback 2: Try default fragment stash tabs container path (2,0,0,0,0,1,1)
-                            var fbPath2 = new int[] { 2, 0, 0, 0, 0, 1, 1 };
-                            stashTabsContainer = ResolvePath(gameUi.LeftPanel.Address, fbPath2);
-                            if (stashTabsContainer != IntPtr.Zero)
-                            {
-                                stashTabsContainerPath = fbPath2;
-                                spDebug.StashTabsPath = string.Join(",", fbPath2) + " (Fallback Fragment)";
-                            }
-                        }
-                    }
-
-                    if (stashTabsContainer != IntPtr.Zero)
-                    {
-                        ProcessStashTabs(stashTabsContainer);
-                    }
-                    else
-                    {
-                        spDebug.StashTabsContainer = IntPtr.Zero;
-                        spDebug.Status = $"StashTabsContainer path resolution failed for path: {spDebug.StashTabsPath}";
-                    }
-
-                    // 3. Process Character Inventory Panel if open: RightPanel -> 5 -> 36
-                    if (gameUi.RightPanel.Address != IntPtr.Zero && IsElementVisible(gameUi.RightPanel.Address))
-                    {
-                        var inventoryPanelSP = ResolvePath(gameUi.RightPanel.Address, new int[] { 5 });
-                        var inventoryGridRoot = (inventoryPanelSP != IntPtr.Zero && IsElementVisible(inventoryPanelSP))
-                            ? ResolvePath(inventoryPanelSP, new int[] { 36 })
-                            : IntPtr.Zero;
-                        if (inventoryGridRoot != IntPtr.Zero)
-                        {
-                            ProcessNormalTab(inventoryGridRoot);
-                        }
-                    }
+                    // Preserve custom tab paths and legacy split-screen layouts.
+                    DrawLegacyPanels(gameUi);
                 }
             }
 
@@ -1515,6 +1357,187 @@ namespace StashUtility
                         {
                             ProcessNormalTab(itemsContainer);
                         }
+                    }
+                }
+            }
+        }
+
+        private void DrawLegacyPanels(ImportantUiElements gameUi)
+        {
+            bool isCoopMode = Core.GHSettings.EnableControllerMode && gameUi.LeftPanel.Address != IntPtr.Zero;
+
+            if (isCoopMode)
+            {
+                coopDebug.IsCoopMode = true;
+                coopDebug.P1LeftPanel = gameUi.LeftPanel.Address;
+                coopDebug.P2RightPanel = gameUi.RightPanel.Address;
+
+                // Player 1 (LeftPanel)
+                if (gameUi.LeftPanel.Address != IntPtr.Zero && IsElementVisible(gameUi.LeftPanel.Address))
+                {
+                    this.currentUiParentsObj = this.uiParentsObj;
+
+                    // 1. Player 1 inventory: LeftPanel -> 3 -> 0 -> 0 -> 1 -> 0 -> 2
+                    // Check inventory panel container (3 -> 0 -> 0 -> 1) is visible first
+                    var invPanelContainerP1 = ResolvePath(gameUi.LeftPanel.Address, new int[] { 3, 0, 0, 1 });
+                    var inventoryGridRoot = (invPanelContainerP1 != IntPtr.Zero && IsElementVisible(invPanelContainerP1))
+                        ? ResolvePath(invPanelContainerP1, new int[] { 0, 2 })
+                        : IntPtr.Zero;
+                    if (inventoryGridRoot != IntPtr.Zero)
+                    {
+                        ProcessNormalTab(inventoryGridRoot);
+                    }
+
+                    // 2. Player 1 stash tabs: LeftPanel -> 3 -> 0 -> 0 -> 0 -> 2
+                    // Check the stash panel container (3 -> 0 -> 0 -> 0) is visible before processing stash tabs
+                    var stashPanelContainerP1 = ResolvePath(gameUi.LeftPanel.Address, new int[] { 3, 0, 0, 0 });
+                    var stashTabsContainer = (stashPanelContainerP1 != IntPtr.Zero && IsElementVisible(stashPanelContainerP1))
+                        ? ResolvePath(stashPanelContainerP1, new int[] { 2 })
+                        : IntPtr.Zero;
+                    if (stashTabsContainer != IntPtr.Zero)
+                    {
+                        ProcessCoopStashTabs(stashTabsContainer, 1);
+                    }
+                    else
+                    {
+                        coopDebug.P1StashTabsContainer = IntPtr.Zero;
+                        coopDebug.P1Status = stashPanelContainerP1 == IntPtr.Zero
+                            ? "Stash panel container path resolution failed (LeftPanel -> 3 -> 0 -> 0 -> 0)"
+                            : "Stash panel is not visible (closed)";
+                    }
+                }
+                else
+                {
+                    coopDebug.P1Status = gameUi.LeftPanel.Address == IntPtr.Zero ? "LeftPanel address is null" : "LeftPanel is not visible";
+                }
+
+                // Player 2 (RightPanel)
+                if (gameUi.RightPanel.Address != IntPtr.Zero && IsElementVisible(gameUi.RightPanel.Address))
+                {
+                    this.currentUiParentsObj = this.uiParentsObjP2;
+
+                    // 1. Player 2 inventory: RightPanel -> 3 -> 0 -> 0 -> 1 -> 0 -> 2
+                    // Check inventory panel container (3 -> 0 -> 0 -> 1) is visible first
+                    var invPanelContainerP2 = ResolvePath(gameUi.RightPanel.Address, new int[] { 3, 0, 0, 1 });
+                    var inventoryGridRoot = (invPanelContainerP2 != IntPtr.Zero && IsElementVisible(invPanelContainerP2))
+                        ? ResolvePath(invPanelContainerP2, new int[] { 0, 2 })
+                        : IntPtr.Zero;
+                    if (inventoryGridRoot != IntPtr.Zero)
+                    {
+                        ProcessNormalTab(inventoryGridRoot);
+                    }
+
+                    // 2. Player 2 stash tabs: RightPanel -> 3 -> 0 -> 0 -> 0 -> 2
+                    // Check the stash panel container (3 -> 0 -> 0 -> 0) is visible before processing stash tabs
+                    var stashPanelContainerP2 = ResolvePath(gameUi.RightPanel.Address, new int[] { 3, 0, 0, 0 });
+                    var stashTabsContainerP2 = (stashPanelContainerP2 != IntPtr.Zero && IsElementVisible(stashPanelContainerP2))
+                        ? ResolvePath(stashPanelContainerP2, new int[] { 2 })
+                        : IntPtr.Zero;
+                    if (stashTabsContainerP2 != IntPtr.Zero)
+                    {
+                        ProcessCoopStashTabs(stashTabsContainerP2, 2);
+                    }
+                    else
+                    {
+                        coopDebug.P2StashTabsContainer = IntPtr.Zero;
+                        coopDebug.P2Status = stashPanelContainerP2 == IntPtr.Zero
+                            ? "Stash panel container path resolution failed (RightPanel -> 3 -> 0 -> 0 -> 0)"
+                            : "Stash panel is not visible (closed)";
+                    }
+                }
+                else
+                {
+                    coopDebug.P2Status = gameUi.RightPanel.Address == IntPtr.Zero ? "RightPanel address is null" : "RightPanel is not visible";
+                }
+            }
+            else
+            {
+                coopDebug.IsCoopMode = false;
+                spDebug.LeftPanel = gameUi.LeftPanel.Address;
+                this.currentUiParentsObj = this.uiParentsObj;
+
+                // Resolve Path
+                int[] pathIndices;
+                try
+                {
+                    pathIndices = Settings.PathString.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Select(int.Parse)
+                        .ToArray();
+                }
+                catch
+                {
+                    lock (probeLog)
+                    {
+                        probeLog.Clear();
+                        probeLog.Add("Error: Path String is not in a valid format (must be comma-separated integers)");
+                    }
+                    return;
+                }
+
+                int[] stashTabsContainerPath;
+                if (pathIndices.Length >= 12 && pathIndices[pathIndices.Length - 4] == 0 && pathIndices[pathIndices.Length - 3] == 0 && pathIndices[pathIndices.Length - 2] == 0 && pathIndices[pathIndices.Length - 1] == 1)
+                {
+                    // Fragment stash tab layout (e.g. 2,0,0,0,0,1,1,40,0,0,0,1)
+                    stashTabsContainerPath = pathIndices.Take(pathIndices.Length - 5).ToArray();
+                }
+                else if (pathIndices.Length >= 9 && pathIndices[pathIndices.Length - 2] == 0 && pathIndices[pathIndices.Length - 1] == 1)
+                {
+                    // Waystone stash tab layout (e.g. 2,0,0,0,1,1,45,0,1)
+                    stashTabsContainerPath = pathIndices.Take(pathIndices.Length - 3).ToArray();
+                }
+                else
+                {
+                    // Fallback / default behavior
+                    stashTabsContainerPath = pathIndices.Length >= 6
+                        ? pathIndices.Take(6).ToArray()
+                        : new int[] { 2, 0, 0, 0, 1, 1 };
+                }
+
+                spDebug.StashTabsPath = string.Join(",", stashTabsContainerPath);
+                var stashTabsContainer = ResolvePath(gameUi.LeftPanel.Address, stashTabsContainerPath);
+                if (stashTabsContainer == IntPtr.Zero)
+                {
+                    // Fallback 1: Try default waystone/normal stash tabs container path (2,0,0,0,1,1)
+                    var fbPath1 = new int[] { 2, 0, 0, 0, 1, 1 };
+                    stashTabsContainer = ResolvePath(gameUi.LeftPanel.Address, fbPath1);
+                    if (stashTabsContainer != IntPtr.Zero)
+                    {
+                        stashTabsContainerPath = fbPath1;
+                        spDebug.StashTabsPath = string.Join(",", fbPath1) + " (Fallback Waystone/Normal)";
+                    }
+                    else
+                    {
+                        // Fallback 2: Try default fragment stash tabs container path (2,0,0,0,0,1,1)
+                        var fbPath2 = new int[] { 2, 0, 0, 0, 0, 1, 1 };
+                        stashTabsContainer = ResolvePath(gameUi.LeftPanel.Address, fbPath2);
+                        if (stashTabsContainer != IntPtr.Zero)
+                        {
+                            stashTabsContainerPath = fbPath2;
+                            spDebug.StashTabsPath = string.Join(",", fbPath2) + " (Fallback Fragment)";
+                        }
+                    }
+                }
+
+                if (stashTabsContainer != IntPtr.Zero)
+                {
+                    ProcessStashTabs(stashTabsContainer);
+                }
+                else
+                {
+                    spDebug.StashTabsContainer = IntPtr.Zero;
+                    spDebug.Status = $"StashTabsContainer path resolution failed for path: {spDebug.StashTabsPath}";
+                }
+
+                // 3. Process Character Inventory Panel if open: RightPanel -> 5 -> 39
+                if (gameUi.RightPanel.Address != IntPtr.Zero && IsElementVisible(gameUi.RightPanel.Address))
+                {
+                    var inventoryPanelSP = ResolvePath(gameUi.RightPanel.Address, new int[] { 5 });
+                    var inventoryGridRoot = (inventoryPanelSP != IntPtr.Zero && IsElementVisible(inventoryPanelSP))
+                        ? ResolvePath(inventoryPanelSP, new int[] { 39 })
+                        : IntPtr.Zero;
+                    if (inventoryGridRoot != IntPtr.Zero)
+                    {
+                        ProcessNormalTab(inventoryGridRoot);
                     }
                 }
             }

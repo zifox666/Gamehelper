@@ -52,7 +52,7 @@ namespace StashValue
         public const int SourcePoeNinja = 0;
         public const int SourcePoe2Scout = 1;
 
-        private const int CacheSchemaVersion = 2;
+        private const int CacheSchemaVersion = 3;
 
         private static readonly string[] ScoutCurrencyCategories =
         {
@@ -112,7 +112,7 @@ namespace StashValue
         private static string cacheFilePath = string.Empty;
         private static DateTime lastFetchTime = DateTime.MinValue;
         private static int configuredSource = SourcePoe2Scout;
-        private static string configuredLeague = "Runes of Aldur";
+        private static string configuredLeague = "Conquerors of Wraeclast";
         private static int configuredRefreshMinutes = 5;
         private static double chaosPerDivine = 12.0;
         private static double chaosPerExalted = 0.1;
@@ -132,7 +132,7 @@ namespace StashValue
         public static void Configure(int priceSource, string league, int refreshIntervalMinutes)
         {
             configuredSource = priceSource;
-            configuredLeague = string.IsNullOrWhiteSpace(league) ? "Runes of Aldur" : league.Trim();
+            configuredLeague = string.IsNullOrWhiteSpace(league) ? "Conquerors of Wraeclast" : league.Trim();
             configuredRefreshMinutes = Math.Max(1, refreshIntervalMinutes);
         }
 
@@ -620,9 +620,9 @@ namespace StashValue
         {
             try
             {
-                var json = await Http.GetStringAsync("https://poe2scout.com/api/poe2/Leagues").ConfigureAwait(false);
-                var root = JObject.Parse(json);
-                var leagues = root["value"] as JArray ?? root["Value"] as JArray;
+                var json = await Http.GetStringAsync("https://api.poe2scout.com/poe2/Leagues").ConfigureAwait(false);
+                var root = JToken.Parse(json);
+                var leagues = root as JArray ?? root["value"] as JArray ?? root["Value"] as JArray;
                 if (leagues == null) return new RatePair(divChaos, exChaos);
 
                 foreach (var league in leagues)
@@ -643,7 +643,7 @@ namespace StashValue
 
             try
             {
-                var url = $"https://poe2scout.com/api/poe2/Leagues/{leagueEscaped}/Currencies/ByCategory?Category=currency&ReferenceCurrency=chaos&PerPage=250&Page=1";
+                var url = $"https://api.poe2scout.com/poe2/Leagues/{leagueEscaped}/Currencies/ByCategory?Category=currency&ReferenceCurrency=chaos&PerPage=250&Page=1";
                 var json = await Http.GetStringAsync(url).ConfigureAwait(false);
                 var items = JObject.Parse(json)["Items"] as JArray;
                 if (items != null)
@@ -678,7 +678,7 @@ namespace StashValue
             {
                 try
                 {
-                    var url = $"https://poe2scout.com/api/poe2/Leagues/{leagueEscaped}/Currencies/ByCategory?Category={category}&ReferenceCurrency=chaos&PerPage=250&Page={page}";
+                    var url = $"https://api.poe2scout.com/poe2/Leagues/{leagueEscaped}/Currencies/ByCategory?Category={category}&ReferenceCurrency=chaos&PerPage=250&Page={page}";
                     var json = await Http.GetStringAsync(url).ConfigureAwait(false);
                     var data = JObject.Parse(json);
                     pages = data["Pages"]?.Value<int?>() ?? 1;
@@ -696,6 +696,8 @@ namespace StashValue
                         AddFlatPrice(flat, item["ItemMetadata"]?["name"]?.ToString(), price);
                         AddFlatPrice(flat, item["ItemMetadata"]?["base_type"]?.ToString(), price);
                         IndexPathName(pathNames, item["ApiId"]?.ToString(), text);
+                        // UI names can be localized; the metadata basename is language independent.
+                        IndexPathName(pathNames, item["BaseItemTypeId"]?.ToString()?.Split('/').LastOrDefault(), text);
                         IndexPathName(pathNames, ExtractIconBasename(item["IconUrl"]?.ToString()), text);
                     }
                 }
@@ -717,7 +719,7 @@ namespace StashValue
             {
                 try
                 {
-                    var url = $"https://poe2scout.com/api/poe2/Leagues/{leagueEscaped}/Uniques/ByCategory?Category={category}&ReferenceCurrency=chaos&PerPage=250&Page={page}";
+                    var url = $"https://api.poe2scout.com/poe2/Leagues/{leagueEscaped}/Uniques/ByCategory?Category={category}&ReferenceCurrency=chaos&PerPage=250&Page={page}";
                     var json = await Http.GetStringAsync(url).ConfigureAwait(false);
                     var data = JObject.Parse(json);
                     pages = data["Pages"]?.Value<int?>() ?? 1;

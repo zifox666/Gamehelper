@@ -29,15 +29,14 @@ namespace StashValue
     /// </summary>
     public sealed class StashValueCore : PCore<StashValueSettings>
     {
-        private object? handleObj;
-        private object? uiParentsObj;
-        private MethodInfo? readUiOffsetMethod;
-        private MethodInfo? readStdVectorMethod;
-        private MethodInfo? readIntPtrMethod;
-
-        private Inventory? stashInventory;
+        private IReadOnlyList<VisibleStashSlots.Slot>? lastSnapshot;
+        private readonly List<SlotInfo> priced = new();
 
         private string SettingPathname => Path.Join(this.DllDirectory, "config", "settings.txt");
+
+        private string L(string key, string fallback) => this.PluginText.T(key, fallback);
+
+        private string F(string key, string fallback, params object[] args) => this.PluginText.F(key, fallback, args);
 
         /// <inheritdoc/>
         public override void OnEnable(bool isGameOpened)
@@ -55,6 +54,14 @@ namespace StashValue
                 }
             }
 
+            if (!Settings.LeagueMigrated)
+            {
+                if (string.Equals(Settings.League, "Runes of Aldur", StringComparison.OrdinalIgnoreCase))
+                    Settings.League = "Conquerors of Wraeclast";
+                Settings.LeagueMigrated = true;
+                SaveSettings();
+            }
+
             PoeNinjaPriceFetcher.Configure(this.Settings.PriceSource, this.Settings.League ?? string.Empty, this.Settings.RefreshIntervalMin);
             PoeNinjaPriceFetcher.Initialize(this.DllDirectory);
         }
@@ -62,12 +69,8 @@ namespace StashValue
         /// <inheritdoc/>
         public override void OnDisable()
         {
-            this.handleObj = null;
-            this.uiParentsObj = null;
-            this.readUiOffsetMethod = null;
-            this.readStdVectorMethod = null;
-            this.readIntPtrMethod = null;
-            this.stashInventory = null;
+            lastSnapshot = null;
+            priced.Clear();
         }
 
         /// <inheritdoc/>
@@ -88,9 +91,9 @@ namespace StashValue
         public override void DrawSettings()
         {
             var changed = false;
-            changed |= ImGui.Checkbox("Show stash item prices", ref this.Settings.ShowOverlay);
-            changed |= ImGui.Checkbox("Show inventory item prices", ref this.Settings.ShowInventoryOverlay);
-            changed |= ImGui.Checkbox("Hide price when hovering item", ref this.Settings.HidePriceOnHover);
+            changed |= ImGui.Checkbox(this.L("stashvalue.show_stash", "Show stash item prices"), ref this.Settings.ShowOverlay);
+            changed |= ImGui.Checkbox(this.L("stashvalue.show_inventory", "Show inventory item prices"), ref this.Settings.ShowInventoryOverlay);
+            changed |= ImGui.Checkbox(this.L("stashvalue.hide_hover", "Hide price when hovering item"), ref this.Settings.HidePriceOnHover);
 
             var maxThreshold = this.Settings.DisplayCurrency switch
             {
@@ -105,25 +108,25 @@ namespace StashValue
                 _ => "c"
             };
             this.Settings.MinValueEx = Math.Clamp(this.Settings.MinValueEx, 0.0f, maxThreshold);
-            changed |= ImGui.SliderFloat($"Min Price Threshold ({currencyLabel})##threshold", ref this.Settings.MinValueEx, 0.0f, maxThreshold, $"%.2f {currencyLabel}");
+            changed |= ImGui.SliderFloat($"{this.L("stashvalue.min_threshold", "Min Price Threshold")} ({currencyLabel})##threshold", ref this.Settings.MinValueEx, 0.0f, maxThreshold, $"%.2f {currencyLabel}");
 
-            changed |= ImGui.Checkbox("Show Debug Info (Draw Boxes & Diagnostics)", ref this.Settings.ShowDebugInfo);
-
-            ImGui.Separator();
-            ImGui.Text("Display Currency");
-            if (ImGui.RadioButton("Chaos", this.Settings.DisplayCurrency == 2)) { this.Settings.DisplayCurrency = 2; changed = true; }
-            ImGui.SameLine();
-            if (ImGui.RadioButton("Exalted", this.Settings.DisplayCurrency == 1)) { this.Settings.DisplayCurrency = 1; changed = true; }
-            ImGui.SameLine();
-            if (ImGui.RadioButton("Divine", this.Settings.DisplayCurrency == 0)) { this.Settings.DisplayCurrency = 0; changed = true; }
-
-            changed |= ImGui.SliderFloat("Font Scale", ref this.Settings.PriceFontScale, 0.5f, 2f, "%.2f");
-            changed |= ImGui.SliderFloat("Horizontal Offset", ref this.Settings.PriceOffsetX, -50f, 50f);
-            changed |= ImGui.SliderFloat("Vertical Offset", ref this.Settings.PriceOffsetY, -50f, 50f);
-            changed |= ImGui.ColorEdit4("Text Color", ref this.Settings.TextColor);
+            changed |= ImGui.Checkbox(this.L("stashvalue.debug", "Show Debug Info (Draw Boxes & Diagnostics)"), ref this.Settings.ShowDebugInfo);
 
             ImGui.Separator();
-            ImGui.Text("Price Source");
+            ImGui.Text(this.L("stashvalue.display_currency", "Display Currency"));
+            if (ImGui.RadioButton(this.L("stashvalue.chaos", "Chaos"), this.Settings.DisplayCurrency == 2)) { this.Settings.DisplayCurrency = 2; changed = true; }
+            ImGui.SameLine();
+            if (ImGui.RadioButton(this.L("stashvalue.exalted", "Exalted"), this.Settings.DisplayCurrency == 1)) { this.Settings.DisplayCurrency = 1; changed = true; }
+            ImGui.SameLine();
+            if (ImGui.RadioButton(this.L("stashvalue.divine", "Divine"), this.Settings.DisplayCurrency == 0)) { this.Settings.DisplayCurrency = 0; changed = true; }
+
+            changed |= ImGui.SliderFloat(this.L("stashvalue.font_scale", "Font Scale"), ref this.Settings.PriceFontScale, 0.5f, 2f, "%.2f");
+            changed |= ImGui.SliderFloat(this.L("stashvalue.offset_x", "Horizontal Offset"), ref this.Settings.PriceOffsetX, -50f, 50f);
+            changed |= ImGui.SliderFloat(this.L("stashvalue.offset_y", "Vertical Offset"), ref this.Settings.PriceOffsetY, -50f, 50f);
+            changed |= ImGui.ColorEdit4(this.L("stashvalue.text_color", "Text Color"), ref this.Settings.TextColor);
+
+            ImGui.Separator();
+            ImGui.Text(this.L("stashvalue.price_source", "Price Source"));
             if (ImGui.RadioButton("poe2scout", this.Settings.PriceSource == PoeNinjaPriceFetcher.SourcePoe2Scout))
             {
                 this.Settings.PriceSource = PoeNinjaPriceFetcher.SourcePoe2Scout;
@@ -136,15 +139,15 @@ namespace StashValue
                 changed = true;
             }
 
-            changed |= ImGui.InputText("League", ref this.Settings.League, 64);
-            changed |= ImGui.SliderInt("Refresh interval (min)", ref this.Settings.RefreshIntervalMin, 1, 120);
+            changed |= ImGui.InputText(this.L("stashvalue.league", "League"), ref this.Settings.League, 64);
+            changed |= ImGui.SliderInt(this.L("stashvalue.refresh_interval", "Refresh interval (min)"), ref this.Settings.RefreshIntervalMin, 1, 120);
 
             if (changed)
             {
                 this.SaveSettings();
             }
 
-            if (ImGui.Button("Refresh prices now"))
+            if (ImGui.Button(this.L("stashvalue.refresh_now", "Refresh prices now")))
             {
                 PoeNinjaPriceFetcher.Configure(this.Settings.PriceSource, this.Settings.League ?? string.Empty, this.Settings.RefreshIntervalMin);
                 PoeNinjaPriceFetcher.ForceRefresh(this.DllDirectory, ignoreCooldown: true);
@@ -153,18 +156,19 @@ namespace StashValue
             ImGui.SameLine();
             if (PoeNinjaPriceFetcher.IsFetching)
             {
-                ImGui.TextColored(new Vector4(0.7f, 0.7f, 0.2f, 1f), "Loading...");
+                ImGui.TextColored(new Vector4(0.7f, 0.7f, 0.2f, 1f), this.L("stashvalue.loading", "Loading..."));
             }
             else if (PoeNinjaPriceFetcher.LastFetchUtc > DateTime.MinValue)
             {
                 var mins = Math.Max(0, (int)(DateTime.UtcNow - PoeNinjaPriceFetcher.LastFetchUtc).TotalMinutes);
-                ImGui.TextColored(new Vector4(0.5f, 0.8f, 0.5f, 1f), $"{PoeNinjaPriceFetcher.LoadedItemCount} items | {mins} min ago");
+                ImGui.TextColored(new Vector4(0.5f, 0.8f, 0.5f, 1f), this.F("stashvalue.loaded", "{0} items | {1} min ago", PoeNinjaPriceFetcher.LoadedItemCount, mins));
             }
         }
 
         private void DrawDebugWindow()
         {
             ImGui.Begin("StashValue Debugger");
+            ImGui.Text($"Stash: {priced.Count(s => !s.Inventory)} | Inventory: {priced.Count(s => s.Inventory)} | Priced: {priced.Count(s => s.ValueText.Length > 0)}");
             var gameUi = Core.States.InGameStateObject.GameUi;
             if (gameUi != null)
             {
@@ -187,11 +191,6 @@ namespace StashValue
                     foreach (var kvp in playerInventories)
                     {
                         ImGui.Text($"Inv {kvp.Key} ({(int)kvp.Key}): {kvp.Value.ToString("X")}");
-                    }
-                    if (this.stashInventory != null)
-                    {
-                        ImGui.Text($"Stash Inventory Address: {this.stashInventory.Address.ToString("X")}");
-                        ImGui.Text($"Stash Inventory Items: {this.stashInventory.Items.Count}");
                     }
                 }
             }
@@ -226,136 +225,28 @@ namespace StashValue
                 return;
             }
 
-            if (!this.EnsureReflection()) return;
-
-            var leftSlots = new List<SlotInfo>();
-            var rightSlots = new List<SlotInfo>();
-            var leftHovered = false;
-            var rightHovered = false;
-
-            if (gameUi.LeftPanel.IsVisible)
+            var snapshot = VisibleStashSlots.Read();
+            if (!ReferenceEquals(snapshot, lastSnapshot))
             {
-                leftSlots = this.ScanSlots(gameUi.LeftPanel.Address, out leftHovered);
+                priced.Clear();
+                foreach (var slot in snapshot)
+                {
+                    if (!Settings.ShowDebugInfo && !(slot.Inventory ? Settings.ShowInventoryOverlay : Settings.ShowOverlay)) continue;
+                    var item = slot.ReadItem();
+                    string value = string.Empty;
+                    if (item != null && !TryPriceItem(item, out value)) value = string.Empty;
+                    priced.Add(new SlotInfo(slot.Address, slot.Position, slot.Size, value, slot.Inventory));
+                }
+                lastSnapshot = snapshot;
             }
-
-            if (gameUi.RightPanel.IsVisible)
-            {
-                rightSlots = this.ScanSlots(gameUi.RightPanel.Address, out rightHovered);
-            }
-
-            var globalAnyHovered = leftHovered || rightHovered;
-            var hideOnHoverActive = this.Settings.HidePriceOnHover && globalAnyHovered;
-
-            if (gameUi.LeftPanel.IsVisible)
-            {
-                this.DrawSlots(leftSlots, drawDebugBoxes: this.Settings.ShowDebugInfo, drawPrices: this.Settings.ShowOverlay, hideOnHoverActive: hideOnHoverActive);
-            }
-
-            if (gameUi.RightPanel.IsVisible && (this.Settings.ShowInventoryOverlay || this.Settings.ShowDebugInfo))
-            {
-                this.DrawSlots(rightSlots, drawDebugBoxes: this.Settings.ShowDebugInfo, drawPrices: this.Settings.ShowInventoryOverlay, hideOnHoverActive: hideOnHoverActive);
-            }
+            DrawSlots(priced);
         }
 
-        private bool EnsureReflection()
+        private readonly record struct SlotInfo(IntPtr Ptr, Vector2 Pos, Vector2 Size, string ValueText, bool Inventory);
+
+        private void DrawSlots(List<SlotInfo> slots)
         {
-            if (this.handleObj != null) return true;
-            var handleProp = typeof(GameProcess).GetProperty("Handle", BindingFlags.Instance | BindingFlags.NonPublic);
-            this.handleObj = handleProp?.GetValue(Core.Process);
-            if (this.handleObj == null) return false;
-
-            var methods = this.handleObj.GetType().GetMethods(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-            var readMem = methods.First(m => m.Name == "ReadMemory" && m.IsGenericMethod && m.GetParameters().Length == 1);
-            var readVec = methods.First(m => m.Name == "ReadStdVector" && m.IsGenericMethod);
-            this.readUiOffsetMethod = readMem.MakeGenericMethod(typeof(UiElementBaseOffset));
-            this.readStdVectorMethod = readVec.MakeGenericMethod(typeof(IntPtr));
-            this.readIntPtrMethod = readMem.MakeGenericMethod(typeof(IntPtr));
-            return true;
-        }
-
-        private struct SlotInfo
-        {
-            public IntPtr El;
-            public IntPtr Ptr;
-            public Vector2 Pos;
-            public Vector2 Size;
-            public string ValueText;
-        }
-
-        private List<SlotInfo> ScanSlots(IntPtr panelAddr, out bool panelHovered)
-        {
-            panelHovered = false;
-            var slots = new List<SlotInfo>();
-            if (panelAddr == IntPtr.Zero) return slots;
-
-            var queue = new Queue<IntPtr>();
-            var visited = new HashSet<IntPtr>();
-            queue.Enqueue(panelAddr);
-
-            this.uiParentsObj ??= PluginUiElementReflection.CreateParents();
-            if (this.uiParentsObj == null) return slots;
-
-            var mousePos = ImGui.GetIO().MousePos;
-
-            while (queue.Count > 0 && visited.Count < 5000)
-            {
-                var el = queue.Dequeue();
-                if (el == IntPtr.Zero || !visited.Add(el)) continue;
-
-                if (this.readUiOffsetMethod!.Invoke(this.handleObj, new object[] { el }) is not UiElementBaseOffset off) continue;
-                if (!UiElementBaseFuncs.IsVisibleChecker(off.Flags)) continue;
-
-                if (this.readStdVectorMethod!.Invoke(this.handleObj, new object[] { off.ChildrensPtr }) is IntPtr[] kids)
-                {
-                    foreach (var k in kids) queue.Enqueue(k);
-                }
-
-                // Check if it's an item slot UI element
-                var ptrObj = this.readIntPtrMethod!.Invoke(this.handleObj, new object[] { el + 0x4F8 });
-                var ptr = ptrObj is IntPtr intPtr ? intPtr : IntPtr.Zero;
-                if (ptr == IntPtr.Zero) continue;
-
-                // Validate that it is a real item in the PoE item structure
-                var item = ItemModHelper.ReadFreshItem(ptr);
-                if (item == null || string.IsNullOrEmpty(item.Path) || !item.Path.StartsWith("Metadata/Items", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                try
-                {
-                    var uiElement = PluginUiElementReflection.CreateUiElement(el, this.uiParentsObj);
-                    if (uiElement != null)
-                    {
-                        var pos = (Vector2)PluginUiElementReflection.UiElementPositionProperty!.GetValue(uiElement)!;
-                        var size = (Vector2)PluginUiElementReflection.UiElementSizeProperty!.GetValue(uiElement)!;
-                        if (pos != Vector2.Zero && size.X > 0f)
-                        {
-                            // Trigger hover check if mouse is on this item slot (even if below threshold, since it has a tooltip)
-                            if (mousePos.X >= pos.X && mousePos.X <= pos.X + size.X &&
-                                mousePos.Y >= pos.Y && mousePos.Y <= pos.Y + size.Y)
-                            {
-                                panelHovered = true;
-                            }
-
-                            // Cache the display price text if it passes pricing threshold
-                            if (this.TryPriceItem(item, out var valueText))
-                            {
-                                slots.Add(new SlotInfo { El = el, Ptr = ptr, Pos = pos, Size = size, ValueText = valueText });
-                            }
-                        }
-                    }
-                }
-                catch
-                {
-                }
-            }
-
-            return slots;
-        }
-
-        private void DrawSlots(List<SlotInfo> slots, bool drawDebugBoxes, bool drawPrices, bool hideOnHoverActive)
-        {
+            var mouse = ImGui.GetIO().MousePos;
             var fg = ImGui.GetForegroundDrawList();
             var font = ImGui.GetFont();
             var baseFontSize = ImGui.GetFontSize();
@@ -363,15 +254,17 @@ namespace StashValue
 
             foreach (var slot in slots)
             {
-                if (drawDebugBoxes)
+                if (Settings.ShowDebugInfo)
                 {
                     fg.AddRect(slot.Pos, slot.Pos + slot.Size, 0xFFFF00FFu, 0f, ImDrawFlags.None, 2f);
                     fg.AddText(font, fontSize, slot.Pos, 0xFFFFFFFFu, $"E: {slot.Ptr.ToString("X")}");
                 }
 
-                if (drawPrices)
+                if (slot.Inventory ? Settings.ShowInventoryOverlay : Settings.ShowOverlay)
                 {
-                    if (hideOnHoverActive)
+                    if (Settings.HidePriceOnHover && !Core.GHSettings.EnableControllerMode &&
+                        mouse.X >= slot.Pos.X && mouse.X < slot.Pos.X + slot.Size.X &&
+                        mouse.Y >= slot.Pos.Y && mouse.Y < slot.Pos.Y + slot.Size.Y)
                     {
                         continue;
                     }
@@ -438,7 +331,7 @@ namespace StashValue
                 }
             }
 
-            if (string.IsNullOrWhiteSpace(itemName)) return false;
+            if (string.IsNullOrWhiteSpace(itemName)) itemName = internalName;
 
             var modLines = ItemModHelper.GetModLines(item);
             var price = PoeNinjaPriceFetcher.GetPrice(itemName, modLines, internalName, fullItemPath);

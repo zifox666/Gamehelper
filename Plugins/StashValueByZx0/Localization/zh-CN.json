@@ -1,0 +1,22 @@
+{
+  "plugin.description": "在仓库和背包物品上显示 poe.ninja 或 poe2scout 价格。",
+  "stashvalue.show_stash": "显示仓库物品价格",
+  "stashvalue.show_inventory": "显示背包物品价格",
+  "stashvalue.hide_hover": "悬停物品时隐藏价格",
+  "stashvalue.min_threshold": "最低价格阈值",
+  "stashvalue.debug": "显示调试信息（边框与诊断）",
+  "stashvalue.display_currency": "显示通货",
+  "stashvalue.chaos": "混沌石",
+  "stashvalue.exalted": "崇高石",
+  "stashvalue.divine": "神圣石",
+  "stashvalue.font_scale": "字体缩放",
+  "stashvalue.offset_x": "水平偏移",
+  "stashvalue.offset_y": "垂直偏移",
+  "stashvalue.text_color": "文字颜色",
+  "stashvalue.price_source": "价格来源",
+  "stashvalue.league": "联盟",
+  "stashvalue.refresh_interval": "刷新间隔（分钟）",
+  "stashvalue.refresh_now": "立即刷新价格",
+  "stashvalue.loading": "加载中...",
+  "stashvalue.loaded": "{0} 个物品 | {1} 分钟前"
+}
