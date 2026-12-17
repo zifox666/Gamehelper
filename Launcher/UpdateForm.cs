@@ -761,7 +761,9 @@ namespace Launcher
 
                     $"Installed: v{current}",
 
-                    $"Installiert: v{current}");
+                    $"Installiert: v{current}",
+
+                    $"已安装：v{current}");
 
                 this.ShowChecking();
 
@@ -878,10 +880,12 @@ namespace Launcher
             var header = string.IsNullOrWhiteSpace(maxAuto)
                 ? LauncherLocalization.L(
                     $"IMPORTANT: v{offer.MigrationNotice.ManualInstallVersion} must be installed manually after this update.",
-                    $"WICHTIG: v{offer.MigrationNotice.ManualInstallVersion} muss nach diesem Update manuell installiert werden.")
+                    $"WICHTIG: v{offer.MigrationNotice.ManualInstallVersion} muss nach diesem Update manuell installiert werden.",
+                    $"重要：完成本次更新后，v{offer.MigrationNotice.ManualInstallVersion} 必须手动安装。")
                 : LauncherLocalization.L(
                     $"IMPORTANT: Auto-update stops at v{maxAuto}. From v{offer.MigrationNotice.ManualInstallVersion} install manually.",
-                    $"WICHTIG: Auto-Update bis v{maxAuto}. Ab v{offer.MigrationNotice.ManualInstallVersion} manuell installieren.");
+                    $"WICHTIG: Auto-Update bis v{maxAuto}. Ab v{offer.MigrationNotice.ManualInstallVersion} manuell installieren.",
+                    $"重要：自动更新截止到 v{maxAuto}；从 v{offer.MigrationNotice.ManualInstallVersion} 起请手动安装。");
             return new[] { header, warning }.Concat(offer.Changelog).ToList();
         }
 
@@ -894,18 +898,22 @@ namespace Launcher
             this.titleLabel.Text = string.IsNullOrWhiteSpace(maxAuto)
                 ? LauncherLocalization.L(
                     $"Manual update required for v{notice.ManualInstallVersion}",
-                    $"Manuelles Update fuer v{notice.ManualInstallVersion} erforderlich")
+                    $"Manuelles Update fuer v{notice.ManualInstallVersion} erforderlich",
+                    $"v{notice.ManualInstallVersion} 需要手动更新")
                 : LauncherLocalization.L(
                     $"Install v{notice.ManualInstallVersion} manually",
-                    $"v{notice.ManualInstallVersion} manuell installieren");
+                    $"v{notice.ManualInstallVersion} manuell installieren",
+                    $"手动安装 v{notice.ManualInstallVersion}");
 
             this.subtitleLabel.Text = string.IsNullOrWhiteSpace(maxAuto)
                 ? LauncherLocalization.L(
                     $"Your installed version will not auto-update to v{notice.ManualInstallVersion}.",
-                    $"Die installierte Version wird nicht automatisch auf v{notice.ManualInstallVersion} aktualisiert.")
+                    $"Die installierte Version wird nicht automatisch auf v{notice.ManualInstallVersion} aktualisiert.",
+                    $"当前版本不会自动更新到 v{notice.ManualInstallVersion}。")
                 : LauncherLocalization.L(
                     $"Auto-update works up to v{maxAuto}. Use GameHelperDownloader.exe or the ZIP for v{notice.ManualInstallVersion}+.",
-                    $"Auto-Update bis v{maxAuto}. Fuer v{notice.ManualInstallVersion}+ GameHelperDownloader.exe oder ZIP verwenden.");
+                    $"Auto-Update bis v{maxAuto}. Fuer v{notice.ManualInstallVersion}+ GameHelperDownloader.exe oder ZIP verwenden.",
+                    $"自动更新可用至 v{maxAuto}。安装 v{notice.ManualInstallVersion} 及更高版本时，请使用 GameHelperDownloader.exe 或 ZIP 包。");
 
             this.statusLabel.Text = LauncherLocalization.L(notice.MessageEn, notice.MessageDe);
 
@@ -929,10 +937,12 @@ namespace Launcher
             this.titleLabel.Text = offer.MigrationNotice != null
                 ? LauncherLocalization.L(
                     $"Update v{offer.RemoteVersion} (read notice)",
-                    $"Update v{offer.RemoteVersion} (Hinweis lesen)")
+                    $"Update v{offer.RemoteVersion} (Hinweis lesen)",
+                    $"更新 v{offer.RemoteVersion}（请阅读提示）")
                 : LauncherLocalization.L(
                 $"Update v{offer.RemoteVersion} available",
-                $"Update v{offer.RemoteVersion} verfuegbar");
+                $"Update v{offer.RemoteVersion} verfuegbar",
+                $"有可用更新 v{offer.RemoteVersion}");
 
             this.subtitleLabel.Text = LauncherLocalization.L(
 
@@ -942,7 +952,11 @@ namespace Launcher
 
                 offer.IsZipUpdate
                     ? $"Aktuell: v{offer.CurrentVersion}  ->  Neu: v{offer.RemoteVersion} (Vollstaendiges Paket)"
-                    : $"Aktuell: v{offer.CurrentVersion}  ->  Neu: v{offer.RemoteVersion} ({offer.FileCount} Dateien)");
+                    : $"Aktuell: v{offer.CurrentVersion}  ->  Neu: v{offer.RemoteVersion} ({offer.FileCount} Dateien)",
+
+                offer.IsZipUpdate
+                    ? $"当前：v{offer.CurrentVersion}  ->  新版：v{offer.RemoteVersion}（完整安装包）"
+                    : $"当前：v{offer.CurrentVersion}  ->  新版：v{offer.RemoteVersion}（{offer.FileCount} 个文件）");
 
             this.statusLabel.Text = LauncherLocalization.L("Release notes:", "Release Notes:");
 
@@ -960,7 +974,9 @@ namespace Launcher
 
                 $"Update now (v{offer.RemoteVersion})",
 
-                $"Jetzt aktualisieren (v{offer.RemoteVersion})");
+                $"Jetzt aktualisieren (v{offer.RemoteVersion})",
+
+                $"立即更新（v{offer.RemoteVersion}）");
 
             this.secondaryButton.Text = LauncherLocalization.L("Start without update", "Ohne Update starten");
 
@@ -1034,7 +1050,9 @@ namespace Launcher
 
                         $"Downloading ({p.CompletedFiles + 1}/{p.TotalFiles}):{Environment.NewLine}{p.CurrentFile}",
 
-                        $"Lade ({p.CompletedFiles + 1}/{p.TotalFiles}):{Environment.NewLine}{p.CurrentFile}");
+                        $"Lade ({p.CompletedFiles + 1}/{p.TotalFiles}):{Environment.NewLine}{p.CurrentFile}",
+
+                        $"正在下载（{p.CompletedFiles + 1}/{p.TotalFiles}）：{Environment.NewLine}{p.CurrentFile}");
 
             });
 
@@ -1078,7 +1096,9 @@ namespace Launcher
 
                     $"Download failed:{Environment.NewLine}{detail}",
 
-                    $"Download fehlgeschlagen:{Environment.NewLine}{detail}"));
+                    $"Download fehlgeschlagen:{Environment.NewLine}{detail}",
+
+                    $"下载失败：{Environment.NewLine}{detail}"));
 
             }
 
@@ -1100,7 +1120,9 @@ namespace Launcher
 
                 $"Version {offer.RemoteVersion} has been downloaded.",
 
-                $"Version {offer.RemoteVersion} wurde heruntergeladen.");
+                $"Version {offer.RemoteVersion} wurde heruntergeladen.",
+
+                $"版本 {offer.RemoteVersion} 已下载。");
 
             this.statusLabel.Text = LauncherLocalization.L("Release notes:", "Release Notes:");
 
@@ -1360,7 +1382,9 @@ namespace Launcher
 
                         "Could not start the update helper (access denied). Run GameHelper as administrator, or install to a folder such as Documents\\GameHelper.",
 
-                        "Update-Helfer konnte nicht gestartet werden (Zugriff verweigert). GameHelper als Administrator starten oder in einen Ordner wie Dokumente\\GameHelper installieren.")
+                        "Update-Helfer konnte nicht gestartet werden (Zugriff verweigert). GameHelper als Administrator starten oder in einen Ordner wie Dokumente\\GameHelper installieren.",
+
+                        "无法启动更新助手（访问被拒绝）。请以管理员身份运行 GameHelper，或将其安装到“文档\\GameHelper”等文件夹中。")
 
                     : ex.Message;
 
