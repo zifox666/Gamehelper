@@ -152,5 +152,21 @@
   "perf.count": "次数",
   "perf.name": "名称",
   "perf.avg_call": "平均（每次）",
-  "perf.avg_frame": "平均（每帧）"
+  "perf.avg_frame": "平均（每帧）",
+
+  "prices.title": "价格",
+  "prices.source": "价格来源",
+  "prices.fallback": "已自动切换到备用来源：{0}",
+  "prices.league": "赛季",
+  "prices.league_softcore": "普通",
+  "prices.league_hardcore": "专家",
+  "prices.custom_league": "手动输入赛季名",
+  "prices.refresh_leagues": "刷新赛季列表",
+  "prices.league_replaced": "赛季“{0}”已结束，已切换到“{1}”。",
+  "prices.refresh_interval": "刷新间隔（分钟）",
+  "prices.refresh_now": "立即刷新价格",
+  "prices.loading": "加载中…",
+  "prices.loaded": "{0}：{1} 个物品 | {2} 分钟前",
+  "prices.divine_rate": "1 神圣石 = {0:F1} 崇高石",
+  "prices.error": "{0}：{1}"
 }

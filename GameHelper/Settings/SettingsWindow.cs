@@ -14,6 +14,7 @@ namespace GameHelper.Settings
     using CoroutineEvents;
     using ImGuiNET;
     using Plugin;
+    using GameHelper.Prices;
     using Utils;
     using GameOffsets.Objects.States.InGameState;
     using GameHelper.RemoteEnums.Entity;
@@ -33,6 +34,7 @@ namespace GameHelper.Settings
         private const string ToolsPageId = "core:tools";
         private const string FiltersPageId = "core:filters";
         private const string AdvancedPageId = "core:advanced";
+        private const string PricesPageId = "core:prices";
         private const string AboutPageId = "core:about";
         private const string PluginManagerPageId = "core:plugins";
         private static string selectedSettingsPage = PluginManagerPageId;
@@ -228,7 +230,7 @@ namespace GameHelper.Settings
 
         private static readonly string[] CorePages =
         {
-            GeneralPageId, PluginManagerPageId, ControlsPageId, ToolsPageId, FiltersPageId, AdvancedPageId, AboutPageId,
+            GeneralPageId, PluginManagerPageId, PricesPageId, ControlsPageId, ToolsPageId, FiltersPageId, AdvancedPageId, AboutPageId,
         };
 
         private static string CorePageTitle(string pageId) => pageId switch
@@ -237,6 +239,7 @@ namespace GameHelper.Settings
             ToolsPageId => L.T("settings.tools.title", "Misc Tools"),
             FiltersPageId => L.T("settings.filters.title", "Filters & Tracking"),
             AdvancedPageId => L.T("settings.advanced.title", "Advanced"),
+            PricesPageId => L.T("prices.title", "Prices"),
             AboutPageId => L.T("settings.about.title", "About"),
             PluginManagerPageId => L.T("settings.tabs.plugins", "Plugins"),
             _ => L.T("settings.tabs.general", "General"),
@@ -340,6 +343,9 @@ namespace GameHelper.Settings
                 case AdvancedPageId:
                     DrawMiscConfig();
                     DrawReloadPluginWidget();
+                    break;
+                case PricesPageId:
+                    PriceService.DrawSettings(PriceData.Market | PriceData.Ninja, inUse: false);
                     break;
                 case AboutPageId:
                     DrawAboutPage();

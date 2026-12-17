@@ -1,8 +1,4 @@
 {
-  "League": "Conquerors of Wraeclast",
-  "LeaguePinned": true,
-  "UseCustomLeague": false,
-  "CacheTtlMinutes": 60,
   "ColorMode": 1,
   "OverlayXOffset": 0.0,
   "DisplayCurrency": 0,

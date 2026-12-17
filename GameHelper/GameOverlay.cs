@@ -71,6 +71,7 @@ namespace GameHelper
 
             UniversalFont.ApplyFromSettings();
 
+            Prices.PriceService.Initialize();
             PManager.InitializePlugins();
             return Task.CompletedTask;
         }

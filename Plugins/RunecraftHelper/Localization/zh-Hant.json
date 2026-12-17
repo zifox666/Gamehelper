@@ -1,18 +1,7 @@
 {
   "settings.intro": "RunecraftHelper：當遊戲內的符文組合面板開啟時，每一列可見的獎勵右側會顯示 poe.ninja 的 Exalted 價格。顯示的獎勵名稱來自遊戲本身（任何客戶端語言）。",
   "settings.poeninja": "poe.ninja 設定",
-  "settings.league": "聯盟",
-  "settings.refresh_interval": "重新整理間隔（分鐘）",
-  "settings.refresh_now": "立即重新整理",
 
-  "status.syncing": "同步中…",
-  "status.ready_nodata": "就緒（尚無資料）",
-  "status.updated_ago": "{0} 前已更新",
-  "status.error": "錯誤：{0}",
-  "status.idle": "閒置",
-  "status.label": "狀態：{0}",
-  "status.items_cached": "已快取物品：{0}",
-  "status.divine_rate": "1 Divine = {0:F2} Exalted",
 
   "tab.monoliths": "符文石碑",
   "tab.expedition": "探險",

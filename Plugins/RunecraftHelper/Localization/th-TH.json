@@ -1,18 +1,7 @@
 {
   "settings.intro": "RunecraftHelper: ขณะที่แผงรวมรูน (Runeshape Combinations) เปิดอยู่ในเกม ราคาจาก poe.ninja (Exalted) จะถูกแสดงที่ขอบขวาของแต่ละแถวรางวัลที่มองเห็น ชื่อรางวัลที่แสดงมาจากตัวเกมเอง (ทุกภาษาไคลเอนต์)",
   "settings.poeninja": "ตั้งค่า poe.ninja",
-  "settings.league": "ลีก",
-  "settings.refresh_interval": "ช่วงรีเฟรช (นาที)",
-  "settings.refresh_now": "รีเฟรชเดี๋ยวนี้",
 
-  "status.syncing": "กำลังซิงค์…",
-  "status.ready_nodata": "พร้อม (ยังไม่มีข้อมูล)",
-  "status.updated_ago": "อัปเดตเมื่อ {0} ที่แล้ว",
-  "status.error": "ข้อผิดพลาด: {0}",
-  "status.idle": "ว่าง",
-  "status.label": "สถานะ: {0}",
-  "status.items_cached": "ไอเทมในแคช: {0}",
-  "status.divine_rate": "1 Divine = {0:F2} Exalted",
 
   "tab.monoliths": "โมโนลิธรูน",
   "tab.expedition": "Expedition",

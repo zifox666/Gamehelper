@@ -1,5 +1,10 @@
-﻿// SHARED FILE — kept byte-identical (except the namespace) in LootTracker / RunecraftHelper. Правишь здесь — перенеси в остальные копии.
-namespace RunecraftHelper
+// <copyright file="NinjaLeagues.cs" company="None">
+// Copyright (c) None. All rights reserved.
+// </copyright>
+
+#nullable enable
+
+namespace GameHelper.Prices
 {
     using System;
     using System.Collections.Generic;
@@ -21,7 +26,7 @@ namespace RunecraftHelper
     // `Indexed` is NOT "has prices": leagues with indexed=false (and even finished leagues out of
     // `oldEconomyLeagues`) return full price data. It marks poe.ninja's current default league, so it
     // may be used to pick a default — never to label a league in the UI as having/not having economy.
-    public sealed class NinjaLeague
+    internal sealed class NinjaLeague
     {
         public string Name { get; set; } = string.Empty;
 
@@ -35,9 +40,9 @@ namespace RunecraftHelper
     }
 
     // The poe.ninja PoE2 league list: fetched once, cached on disk, exposed as an immutable snapshot.
-    // Shaped after PriceCache (lock-guarded snapshot, Status/LastError, fire-and-forget refresh) and
-    // reuses its PriceSyncStatus enum rather than introducing a second near-identical one.
-    public static class NinjaLeagues
+    internal enum LeagueListStatus { Idle, Syncing, Ready, Error }
+
+    internal static class NinjaLeagues
     {
         // The list changes at most once per league launch; 12h is generous and keeps the plugin from
         // hammering the endpoint. Deliberately not a UI slider.
@@ -50,6 +55,7 @@ namespace RunecraftHelper
         // user onto a dead league.
         private static readonly NinjaLeague[] BuiltIn =
         {
+            new() { Name = "Conquerors of Wraeclast", Url = "conquerorsofwraeclast", DisplayName = "Conquerors of Wraeclast", Hardcore = false, Indexed = false },
             new() { Name = "Runes of Aldur", Url = "runesofaldur", DisplayName = "Runes of Aldur", Hardcore = false, Indexed = false },
             new() { Name = "HC Runes of Aldur", Url = "runesofaldurhc", DisplayName = "HC Runes of Aldur", Hardcore = true, Indexed = false },
             new() { Name = "Standard", Url = "standard", DisplayName = "Standard", Hardcore = false, Indexed = false },
@@ -66,7 +72,7 @@ namespace RunecraftHelper
 
         private static IReadOnlyList<NinjaLeague> all = BuiltIn;
         private static DateTime fetchedUtc = DateTime.MinValue;
-        private static PriceSyncStatus status = PriceSyncStatus.Idle;
+        private static LeagueListStatus status = LeagueListStatus.Idle;
         private static string lastError = string.Empty;
 
         // The TTL callers should pass to TryLoadFromDisk — so the value lives in exactly one place.
@@ -75,10 +81,7 @@ namespace RunecraftHelper
         private static HttpClient CreateHttpClient()
         {
             var c = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-            // UA выводим из namespace: файл общий для нескольких плагинов, а литерал врал бы
-            // про источник запроса в том плагине, куда он скопирован.
-            c.DefaultRequestHeaders.UserAgent.ParseAdd(
-                $"{typeof(NinjaLeagues).Namespace}/1.0 (gamehelper2-fork plugin)");
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("GameHelper");
             return c;
         }
 
@@ -102,7 +105,7 @@ namespace RunecraftHelper
             get { lock (gate) return fetchedUtc != DateTime.MinValue; }
         }
 
-        public static PriceSyncStatus Status
+        public static LeagueListStatus Status
         {
             get { lock (gate) return status; }
         }
@@ -125,7 +128,7 @@ namespace RunecraftHelper
             }
         }
 
-        // Load a previously-saved snapshot. Same semantics as PriceCache.TryLoadFromDisk:
+        // Load a previously-saved snapshot. 
         // true  = loaded AND within the TTL (caller may skip the network refresh);
         // false = either nothing usable was loaded, or data was loaded but is stale (refresh it).
         public static bool TryLoadFromDisk(string path, int ttlHours)
@@ -145,7 +148,7 @@ namespace RunecraftHelper
                 {
                     all = clean;
                     fetchedUtc = dto.FetchedUtc;
-                    status = PriceSyncStatus.Ready;
+                    status = LeagueListStatus.Ready;
                 }
 
                 return DateTime.UtcNow - dto.FetchedUtc <= TimeSpan.FromHours(Math.Max(1, ttlHours));
@@ -165,14 +168,14 @@ namespace RunecraftHelper
         {
             lock (gate)
             {
-                if (status == PriceSyncStatus.Syncing) return;
-                status = PriceSyncStatus.Syncing;
+                if (status == LeagueListStatus.Syncing) return;
+                status = LeagueListStatus.Syncing;
             }
 
             _ = Task.Run(() => RefreshAsync(path));
         }
 
-        // Final combo content (see docs/obsidian poe2/PoeNinjaEconomyApi.md §1/§4):
+        // Final combo content:
         //   every economyLeagues entry as-is, + Standard/Hardcore as an offline fallback,
         //   + whatever the user currently has saved (so a league the API dropped, or a hand-typed
         //   one, never disappears from under the user). Deduped case-insensitively, saved value first.
@@ -272,7 +275,7 @@ namespace RunecraftHelper
                 {
                     all = clean;
                     fetchedUtc = fetched;
-                    status = PriceSyncStatus.Ready;
+                    status = LeagueListStatus.Ready;
                     lastError = string.Empty;
                 }
 
@@ -288,7 +291,7 @@ namespace RunecraftHelper
                 // Keep the previous list (disk snapshot or built-in fallback) — All must never be empty.
                 lock (gate)
                 {
-                    status = PriceSyncStatus.Error;
+                    status = LeagueListStatus.Error;
                     lastError = ex.Message;
                 }
             }

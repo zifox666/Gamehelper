@@ -3,75 +3,27 @@ namespace RitualPlanner
     using System;
     using System.Collections.Generic;
     using System.Globalization;
-    using System.IO;
-    using System.Linq;
-    using System.Threading.Tasks;
-    using Newtonsoft.Json;
+    using GameHelper.Prices;
 
     // English short labels are persisted as filter/weight keys. Only translate at display time.
     internal sealed class RewardPrices
     {
-        internal sealed class Cache
-        {
-            public string League { get; set; }
-            public DateTime LastFetchUtc { get; set; }
-            public double ChaosPerDivine { get; set; }
-            public Dictionary<string, double> FlatPricesChaos { get; set; }
-        }
-
-        private Task<Cache> pending;
-        private long nextCheck;
-        private Cache current;
         private readonly Dictionary<string, (double Value, bool Tradeable)> amounts = new();
-        public string League => current?.League;
-        public DateTime Updated => current?.LastFetchUtc ?? DateTime.MinValue;
+        private DateTime updated;
+        private string league = string.Empty;
 
-        public bool Refresh(string directory)
-        {
-            bool changed = false;
-            if (pending?.IsCompleted == true)
-            {
-                var latest = pending.Status == TaskStatus.RanToCompletion ? pending.Result : null;
-                pending = null;
-                if (latest != null && (latest.LastFetchUtc != Updated || latest.League != League))
-                {
-                    current = latest;
-                    amounts.Clear();
-                    changed = true;
-                }
-            }
-            if (pending == null && Environment.TickCount64 >= nextCheck)
-            {
-                nextCheck = Environment.TickCount64 + 30000;
-                pending = Task.Run(() => Load(Path.GetFullPath(Path.Combine(directory, ".."))));
-            }
-            return changed;
-        }
+        public string League => MarketPrices.League.Length > 0 ? MarketPrices.League : null;
+        public DateTime Updated => MarketPrices.LastFetchUtc;
 
-        private static Cache Load(string root)
+        /// <summary>Returns true when the shared prices changed since the last call.</summary>
+        public bool Refresh()
         {
-            string league = null;
-            Cache best = null;
-            foreach (var plugin in new[] { "RitualHelper", "StashValueByZx0", "LootValue" })
-            {
-                try
-                {
-                    var dir = Path.Combine(root, plugin);
-                    var settings = global::GameHelper.Plugin.UserStorage.GetPluginConfig(dir);
-                    if (string.IsNullOrWhiteSpace(league) && File.Exists(settings))
-                        league = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(settings))["League"]?.ToString();
-                    var file = global::GameHelper.Plugin.UserStorage.GetCacheFile(dir, "price_cache.json");
-                    if (!File.Exists(file)) continue;
-                    var cache = JsonConvert.DeserializeObject<Cache>(File.ReadAllText(file));
-                    if (cache?.FlatPricesChaos == null || cache.FlatPricesChaos.Count == 0 ||
-                        string.IsNullOrEmpty(cache.League) || cache.LastFetchUtc == default ||
-                        (!string.IsNullOrWhiteSpace(league) && !string.Equals(league, cache.League, StringComparison.OrdinalIgnoreCase))) continue;
-                    league = cache.League;
-                    if (best == null || cache.LastFetchUtc > best.LastFetchUtc) best = cache;
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
-            }
-            return best;
+            PriceService.Need(PriceData.Market);
+            if (updated == Updated && league == MarketPrices.League) return false;
+            updated = Updated;
+            league = MarketPrices.League;
+            amounts.Clear();
+            return true;
         }
 
         private (double Value, bool Tradeable) Amount(string label)
@@ -88,14 +40,7 @@ namespace RitualPlanner
                 name = label.Substring(0, suffix);
             }
             name = name.Replace("Omen: ", "Omen of ").Replace("Orbs", "Orb");
-            var key = new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
-            double chaos = 0;
-            if (current != null)
-            {
-                if (key == "chaosorb") chaos = 1;
-                else if (key == "divineorb" && current.ChaosPerDivine > 0) chaos = current.ChaosPerDivine;
-                else current.FlatPricesChaos.TryGetValue(key, out chaos);
-            }
+            var chaos = name == "Chaos Orb" ? 1 : MarketPrices.GetChaosPrice(name);
             return amounts[label] = (Math.Max(0, chaos) * count, true);
         }
 
@@ -118,8 +63,9 @@ namespace RitualPlanner
         public string Format((double Chaos, int Unknown, int Effects) sum, Func<string,string,string> t)
         {
             string price = "—";
-            if (sum.Chaos > 0 && current?.ChaosPerDivine > 0 && sum.Chaos >= current.ChaosPerDivine)
-                price = (sum.Chaos / current.ChaosPerDivine).ToString("0.##", CultureInfo.InvariantCulture) + " D";
+            var perDivine = MarketPrices.GetChaosPerDivine();
+            if (sum.Chaos > 0 && perDivine > 0 && sum.Chaos >= perDivine)
+                price = (sum.Chaos / perDivine).ToString("0.##", CultureInfo.InvariantCulture) + " D";
             else if (sum.Chaos > 0)
                 price = sum.Chaos.ToString("0.###", CultureInfo.InvariantCulture) + " C";
             if (sum.Unknown > 0) price += " · " + sum.Unknown + t("atlas.price_missing", " unpriced");

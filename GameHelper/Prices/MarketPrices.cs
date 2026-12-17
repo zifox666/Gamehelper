@@ -1,16 +1,21 @@
+// <copyright file="MarketPrices.cs" company="None">
+// Copyright (c) None. All rights reserved.
+// </copyright>
+
+#nullable enable
+
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-namespace RitualHelper
+namespace GameHelper.Prices
 {
-    public class PoeNinjaPrice
+    public class MarketPrice
     {
         public double Price { get; set; }
         public double PriceChaos { get; set; }
@@ -35,10 +40,11 @@ namespace RitualHelper
 
     internal sealed class PriceCacheSnapshot
     {
-        /// <summary>Schema/semantics version. A cache written by a different version is discarded
-        /// (deleted + refetched) rather than trusted. Bump when the cache shape or how it's built changes.</summary>
         public int CacheVersion { get; set; }
         public int PriceSource { get; set; }
+
+        /// <summary>The source that actually answered; differs from PriceSource after a fallback.</summary>
+        public int ActiveSource { get; set; }
         public string League { get; set; } = string.Empty;
         public DateTime LastFetchUtc { get; set; }
         public double ChaosPerDivine { get; set; }
@@ -48,15 +54,19 @@ namespace RitualHelper
         public Dictionary<string, string> PathBasenameToItemName { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     }
 
-    public static class PoeNinjaPriceFetcher
+    /// <summary>
+    ///     Market prices by item name, shared by every plugin. Fetched by <see cref="PriceService"/>
+    ///     from poe2scout or poe.ninja, with the other one as an automatic fallback.
+    /// </summary>
+    public static class MarketPrices
     {
         public const int SourcePoeNinja = 0;
         public const int SourcePoe2Scout = 1;
 
-        // Bump whenever the cache shape or how the art->name index is built changes, so caches written
-        // by an older plugin version are discarded instead of trusted. (v2: art index now built from
-        // both poe.ninja + poe2scout icons.)
-        private const int CacheSchemaVersion = 2;
+        private const string ScoutApiBaseUrl = "https://api.poe2scout.com/poe2";
+
+        // Bump when the cache shape or the name index changes: older files are then refetched.
+        private const int CacheSchemaVersion = 1;
 
         private static readonly string[] ScoutCurrencyCategories =
         {
@@ -108,75 +118,68 @@ namespace RitualHelper
             ["sapphireuniquecharm"] = "Breath of the Mountains",
         };
 
-        private static readonly HttpClient Http = CreateHttpClient();
-
         private static readonly object Gate = new();
         private static Dictionary<string, double> flatPricesChaos = new(StringComparer.OrdinalIgnoreCase);
         private static Dictionary<string, List<UniquePriceListing>> uniqueListingsByName = new(StringComparer.OrdinalIgnoreCase);
         private static Dictionary<string, string> pathBasenameToItemName = new(StringComparer.OrdinalIgnoreCase);
 
-        private static bool isFetching;
-        private static string pluginDir = string.Empty;
-        private static string cacheFilePath = string.Empty;
+        private static int activeSource = SourcePoe2Scout;
+        private static int fetchedSource = -1;
         private static DateTime lastFetchTime = DateTime.MinValue;
-        private static int configuredSource = SourcePoe2Scout;
-        private static string configuredLeague = "Conquerors of Wraeclast";
-        private static int configuredRefreshMinutes = 5;
         private static double chaosPerDivine = 12.0;
         private static double chaosPerExalted = 0.1;
+        /// <summary>League the loaded prices belong to; empty while nothing is loaded.</summary>
+        public static string League { get; private set; } = string.Empty;
 
-        public static double DivineToExaltedRate { get; private set; } = 80.0;
+        public static double DivineToExaltedRate { get; private set; }
+
         public static int LoadedItemCount { get; private set; }
+
         public static DateTime LastFetchUtc => lastFetchTime;
-        public static bool IsFetching => isFetching;
 
-        private static HttpClient CreateHttpClient()
+        public static string LastError { get; private set; } = string.Empty;
+
+        public static bool IsUsingFallback => fetchedSource >= 0 && activeSource != fetchedSource;
+
+        public static string ActiveSourceName => SourceName(activeSource);
+
+        private static string CacheFile => PriceService.CacheFile("market_prices.json");
+
+        internal static bool Matches(string league, int source) =>
+            fetchedSource == source && string.Equals(League, league, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Forgets the loaded prices, so a league switch never shows the previous league's values.</summary>
+        internal static void Clear()
         {
-            var client = new HttpClient { Timeout = TimeSpan.FromSeconds(45) };
-            client.DefaultRequestHeaders.Add("User-Agent", "RitualHelper-GameHelper-Plugin");
-            return client;
-        }
-
-        public static void Configure(int priceSource, string league, int refreshIntervalMinutes)
-        {
-            configuredSource = priceSource;
-            configuredLeague = string.IsNullOrWhiteSpace(league) ? "Conquerors of Wraeclast" : league.Trim();
-            configuredRefreshMinutes = Math.Max(1, refreshIntervalMinutes);
-        }
-
-        public static void Initialize(string pluginDirectory)
-        {
-            pluginDir = pluginDirectory;
-            cacheFilePath = global::GameHelper.Plugin.UserStorage.GetCacheFile(pluginDirectory, "price_cache.json");
-
-            if (TryLoadCacheFromDisk())
+            lock (Gate)
             {
-                if (NeedsPathIndexRebuild() ||
-                    DateTime.UtcNow - lastFetchTime >= TimeSpan.FromMinutes(configuredRefreshMinutes))
-                {
-                    StartFetch();
-                }
-
-                return;
+                flatPricesChaos = new(StringComparer.OrdinalIgnoreCase);
+                uniqueListingsByName = new(StringComparer.OrdinalIgnoreCase);
+                pathBasenameToItemName = new(StringComparer.OrdinalIgnoreCase);
+                League = string.Empty;
+                fetchedSource = -1;
+                LoadedItemCount = 0;
+                DivineToExaltedRate = 0;
+                lastFetchTime = DateTime.MinValue;
+                LastError = string.Empty;
             }
-
-            StartFetch();
         }
 
-        public static void RefreshIfNeeded()
+        /// <summary>Price in Chaos of an exact item name, ignoring roll variants; 0 when unknown.</summary>
+        public static double GetChaosPrice(string name)
         {
-            if (isFetching || pluginDir == null || pluginDir.Length == 0) return;
-            if (DateTime.UtcNow - lastFetchTime < TimeSpan.FromMinutes(configuredRefreshMinutes)) return;
-            StartFetch();
+            lock (Gate)
+            {
+                return flatPricesChaos.TryGetValue(NormalizeKey(name), out var chaos) ? chaos : 0;
+            }
         }
 
-        public static void ForceRefresh(string pluginDirectory, bool ignoreCooldown = false)
+        public static double GetChaosPerExalted()
         {
-            if (isFetching) return;
-            if (!ignoreCooldown && DateTime.UtcNow - lastFetchTime < TimeSpan.FromSeconds(30)) return;
-            pluginDir = pluginDirectory;
-            cacheFilePath = global::GameHelper.Plugin.UserStorage.GetCacheFile(pluginDirectory, "price_cache.json");
-            StartFetch();
+            lock (Gate)
+            {
+                return chaosPerExalted;
+            }
         }
 
         public static bool TryResolveDisplayName(string internalPathBasename, out string displayName)
@@ -242,7 +245,7 @@ namespace RitualHelper
             return flatPricesChaos.ContainsKey(key) || uniqueListingsByName.ContainsKey(key);
         }
 
-        public static double GetDivineValue(PoeNinjaPrice price)
+        public static double GetDivineValue(MarketPrice price)
         {
             if (price == null) return 0;
             if (chaosPerDivine <= 0) return 0;
@@ -257,7 +260,7 @@ namespace RitualHelper
             }
         }
 
-        public static (double Value, string Currency) GetDisplayPrice(PoeNinjaPrice price, int displayCurrency)
+        public static (double Value, string Currency) GetDisplayPrice(MarketPrice price, int displayCurrency)
         {
             if (price == null) return (0, "divine");
 
@@ -274,7 +277,7 @@ namespace RitualHelper
             return (Math.Round(div, 3), "divine");
         }
 
-        public static PoeNinjaPrice? GetPrice(
+        public static MarketPrice? GetPrice(
             string itemName,
             IReadOnlyList<string>? mods = null,
             string? internalPathBasename = null,
@@ -350,7 +353,7 @@ namespace RitualHelper
             return candidates;
         }
 
-        private static PoeNinjaPrice? LookupPrice(string itemName, IReadOnlyList<string>? mods)
+        private static MarketPrice? LookupPrice(string itemName, IReadOnlyList<string>? mods)
         {
             if (string.IsNullOrWhiteSpace(itemName)) return null;
 
@@ -370,7 +373,7 @@ namespace RitualHelper
             return null;
         }
 
-        private static PoeNinjaPrice? LookupByModsForName(string itemName, IReadOnlyList<string> mods)
+        private static MarketPrice? LookupByModsForName(string itemName, IReadOnlyList<string> mods)
         {
             if (string.IsNullOrWhiteSpace(itemName) || mods == null || mods.Count == 0) return null;
             if (!uniqueListingsByName.TryGetValue(NormalizeKey(itemName), out var listings) || listings.Count == 0)
@@ -493,11 +496,11 @@ namespace RitualHelper
             return s;
         }
 
-        private static PoeNinjaPrice? FromChaos(double chaosValue)
+        private static MarketPrice? FromChaos(double chaosValue)
         {
             if (chaosValue <= 0) return null;
 
-            var price = new PoeNinjaPrice { PriceChaos = chaosValue };
+            var price = new MarketPrice { PriceChaos = chaosValue };
 
             if (chaosPerDivine > 0 && chaosValue >= chaosPerDivine)
             {
@@ -518,69 +521,141 @@ namespace RitualHelper
             return price;
         }
 
-        private static bool NeedsPathIndexRebuild()
-        {
-            lock (Gate)
-            {
-                return pathBasenameToItemName.Count == 0 &&
-                       (flatPricesChaos.Count > 0 || uniqueListingsByName.Count > 0);
-            }
-        }
-
-        private static void StartFetch()
-        {
-            if (isFetching) return;
-            isFetching = true;
-            Task.Run(FetchPricesAsync);
-        }
-
-        private static async Task FetchPricesAsync()
+        internal static async Task<bool> FetchAsync(PriceSession session, string league, int source, Func<bool> isCurrent)
         {
             try
             {
-                var flat = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-                var uniques = new Dictionary<string, List<UniquePriceListing>>(StringComparer.OrdinalIgnoreCase);
-                var pathNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                double divChaos = chaosPerDivine;
-                double exChaos = chaosPerExalted;
-
-                if (configuredSource == SourcePoe2Scout)
+                var usedSource = source;
+                var attempt = new Attempt();
+                var ok = await FetchProviderAsync(session, league, source, attempt).ConfigureAwait(false);
+                if (!ok)
                 {
-                    var rates = await FetchFromScoutAsync(flat, uniques, pathNames, divChaos, exChaos).ConfigureAwait(false);
-                    divChaos = rates.DivChaos;
-                    exChaos = rates.ExChaos;
-
-                    // Scout unique prices are often too low; merge poe.ninja stash uniques as a floor/ceiling check.
-                    // pathNames is shared so the art->name index is built from BOTH sources (union).
-                    var ninjaStashRates = await FetchNinjaStashOverviewsAsync(flat, pathNames, divChaos, exChaos).ConfigureAwait(false);
-                    divChaos = ninjaStashRates.DivChaos;
-                    exChaos = ninjaStashRates.ExChaos;
-                }
-                else
-                {
-                    var rates = await FetchFromNinjaAsync(flat, pathNames, divChaos, exChaos).ConfigureAwait(false);
-                    divChaos = rates.DivChaos;
-                    exChaos = rates.ExChaos;
+                    usedSource = source == SourcePoe2Scout ? SourcePoeNinja : SourcePoe2Scout;
+                    Console.WriteLine(
+                        $"[Prices] {SourceName(source)} returned no usable prices or failed repeatedly; " +
+                        $"trying {SourceName(usedSource)}.");
+                    attempt = new Attempt();
+                    ok = await FetchProviderAsync(session, league, usedSource, attempt).ConfigureAwait(false);
                 }
 
+                if (!ok)
+                {
+                    LastError = $"no prices for \"{league}\"";
+                    return false;
+                }
+
+                PriceCacheSnapshot snapshot;
                 lock (Gate)
                 {
-                    flatPricesChaos = flat;
-                    uniqueListingsByName = uniques;
-                    pathBasenameToItemName = pathNames;
-                    chaosPerDivine = divChaos > 0 ? divChaos : chaosPerDivine;
-                    chaosPerExalted = exChaos > 0 ? exChaos : chaosPerExalted;
-                    if (chaosPerExalted > 0)
-                        DivineToExaltedRate = chaosPerDivine / chaosPerExalted;
-                    LoadedItemCount = flat.Count + uniques.Values.Sum(v => v.Count);
-                    lastFetchTime = DateTime.UtcNow;
+                    // The league or source was changed while this was loading.
+                    if (!isCurrent()) return true;
+
+                    snapshot = new PriceCacheSnapshot
+                    {
+                        CacheVersion = CacheSchemaVersion,
+                        PriceSource = source,
+                        ActiveSource = usedSource,
+                        League = league,
+                        LastFetchUtc = DateTime.UtcNow,
+                        ChaosPerDivine = attempt.Rates.DivChaos,
+                        ChaosPerExalted = attempt.Rates.ExChaos,
+                        FlatPricesChaos = attempt.Flat,
+                        UniqueListings = attempt.Uniques,
+                        PathBasenameToItemName = attempt.PathNames,
+                    };
+                    Apply(snapshot);
                 }
 
-                SaveCacheToDisk();
+                // The dictionaries are never modified after Apply, so they can be written unlocked.
+                PriceService.WriteCache(CacheFile, snapshot);
+                return true;
             }
-            catch { }
-            finally { isFetching = false; }
+            catch (Exception ex)
+            {
+                LastError = ex.Message;
+                return false;
+            }
         }
+
+        private static void Apply(PriceCacheSnapshot snapshot)
+        {
+            flatPricesChaos = new(snapshot.FlatPricesChaos, StringComparer.OrdinalIgnoreCase);
+            uniqueListingsByName = new(snapshot.UniqueListings, StringComparer.OrdinalIgnoreCase);
+            pathBasenameToItemName = new(snapshot.PathBasenameToItemName, StringComparer.OrdinalIgnoreCase);
+            if (snapshot.ChaosPerDivine > 0) chaosPerDivine = snapshot.ChaosPerDivine;
+            if (snapshot.ChaosPerExalted > 0) chaosPerExalted = snapshot.ChaosPerExalted;
+            DivineToExaltedRate = chaosPerExalted > 0 ? chaosPerDivine / chaosPerExalted : 0;
+            LoadedItemCount = flatPricesChaos.Count + uniqueListingsByName.Values.Sum(v => v.Count);
+            League = snapshot.League;
+            fetchedSource = snapshot.PriceSource;
+            activeSource = snapshot.ActiveSource;
+            lastFetchTime = snapshot.LastFetchUtc;
+            LastError = string.Empty;
+        }
+
+        internal static void TryLoadFromDisk(string league, int source)
+        {
+            var snapshot = PriceService.ReadCache<PriceCacheSnapshot>(CacheFile);
+            if (snapshot == null || snapshot.CacheVersion != CacheSchemaVersion || snapshot.PriceSource != source ||
+                !string.Equals(snapshot.League, league, StringComparison.OrdinalIgnoreCase) ||
+                snapshot.FlatPricesChaos == null || snapshot.UniqueListings == null || snapshot.PathBasenameToItemName == null)
+            {
+                return;
+            }
+
+            lock (Gate)
+            {
+                Apply(snapshot);
+            }
+        }
+
+        // What one provider returned; starts from the last known rates.
+        private sealed class Attempt
+        {
+            public Dictionary<string, double> Flat { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+            public Dictionary<string, List<UniquePriceListing>> Uniques { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+            public Dictionary<string, string> PathNames { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+            public RatePair Rates { get; set; } = new(chaosPerDivine, chaosPerExalted);
+        }
+
+        private static async Task<bool> FetchProviderAsync(PriceSession session, string league, int source, Attempt attempt)
+        {
+            var health = new ProviderFetchState(session, league);
+            var (div, ex) = (attempt.Rates.DivChaos, attempt.Rates.ExChaos);
+            if (source == SourcePoe2Scout)
+            {
+                attempt.Rates = await FetchFromScoutAsync(
+                    attempt.Flat, attempt.Uniques, attempt.PathNames, div, ex, health).ConfigureAwait(false);
+
+                if (!health.FailedRepeatedly && HasUsablePrices(attempt.Flat, attempt.Uniques))
+                {
+                    // Scout unique prices are often too low; merge poe.ninja stash uniques as a
+                    // floor/ceiling check. This optional merge does not affect Scout's health.
+                    attempt.Rates = await FetchNinjaStashOverviewsAsync(
+                        attempt.Flat,
+                        attempt.PathNames,
+                        attempt.Rates.DivChaos,
+                        attempt.Rates.ExChaos,
+                        new ProviderFetchState(session, league)).ConfigureAwait(false);
+                }
+            }
+            else
+            {
+                attempt.Rates = await FetchFromNinjaAsync(
+                    attempt.Flat, attempt.PathNames, div, ex, health).ConfigureAwait(false);
+            }
+
+            return !health.FailedRepeatedly && health.SuccessfulRequests > 0 &&
+                   HasUsablePrices(attempt.Flat, attempt.Uniques);
+        }
+
+        private static bool HasUsablePrices(
+            Dictionary<string, double> flat,
+            Dictionary<string, List<UniquePriceListing>> uniques) =>
+            flat.Count > 0 || uniques.Values.Any(list => list.Count > 0);
 
         private readonly struct RatePair
         {
@@ -599,56 +674,82 @@ namespace RitualHelper
             Dictionary<string, List<UniquePriceListing>> uniques,
             Dictionary<string, string> pathNames,
             double divChaos,
-            double exChaos)
+            double exChaos,
+            ProviderFetchState health)
         {
-            var league = Uri.EscapeDataString(configuredLeague);
-            var rates = await UpdateScoutRatesAsync(league, divChaos, exChaos).ConfigureAwait(false);
+            var league = Uri.EscapeDataString(health.League);
+            var rates = await UpdateScoutRatesAsync(league, divChaos, exChaos, health).ConfigureAwait(false);
             divChaos = rates.DivChaos;
             exChaos = rates.ExChaos;
 
+            if (health.FailedRepeatedly)
+            {
+                return rates;
+            }
+
             foreach (var category in ScoutCurrencyCategories)
             {
-                await FetchScoutCurrencyCategoryAsync(league, category, flat, pathNames).ConfigureAwait(false);
+                await FetchScoutCurrencyCategoryAsync(league, category, flat, pathNames, health).ConfigureAwait(false);
+                if (health.FailedRepeatedly) return new RatePair(divChaos, exChaos);
             }
 
             foreach (var category in ScoutUniqueCategories)
             {
-                await FetchScoutUniqueCategoryAsync(league, category, uniques, pathNames).ConfigureAwait(false);
+                await FetchScoutUniqueCategoryAsync(league, category, uniques, pathNames, health).ConfigureAwait(false);
+                if (health.FailedRepeatedly) return new RatePair(divChaos, exChaos);
             }
 
             return new RatePair(divChaos, exChaos);
         }
 
-        private static async Task<RatePair> UpdateScoutRatesAsync(string leagueEscaped, double divChaos, double exChaos)
+        private static async Task<RatePair> UpdateScoutRatesAsync(
+            string leagueEscaped,
+            double divChaos,
+            double exChaos,
+            ProviderFetchState health)
         {
             try
             {
-                var json = await Http.GetStringAsync("https://api.poe2scout.com/poe2/Leagues").ConfigureAwait(false);
-                var root = JToken.Parse(json);
-                var leagues = root as JArray ?? root["value"] as JArray ?? root["Value"] as JArray;
-                if (leagues == null) return new RatePair(divChaos, exChaos);
-
-                foreach (var league in leagues)
+                var json = await health.GetAsync($"{ScoutApiBaseUrl}/Leagues").ConfigureAwait(false);
+                if (json != null)
                 {
-                    if (!string.Equals(league["Value"]?.ToString(), configuredLeague, StringComparison.OrdinalIgnoreCase))
-                        continue;
+                    var token = ParseScoutResponse(json);
+                    var leagues = token as JArray;
+                    if (leagues == null && token is JObject root)
+                    {
+                        leagues = root["value"] as JArray ?? root["Value"] as JArray;
+                    }
 
-                    var chaosDiv = league["ChaosDivinePrice"]?.Value<double?>() ?? 0;
-                    if (chaosDiv > 0) divChaos = chaosDiv;
+                    if (leagues == null) return new RatePair(divChaos, exChaos);
 
-                    var divEx = league["DivinePrice"]?.Value<double?>() ?? 0;
-                    if (divEx > 0 && chaosDiv > 0)
-                        exChaos = chaosDiv / divEx;
-                    break;
+                    foreach (var league in leagues)
+                    {
+                        if (!string.Equals(league["Value"]?.ToString(), health.League, StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        var chaosDiv = league["ChaosDivinePrice"]?.Value<double?>() ?? 0;
+                        if (chaosDiv > 0) divChaos = chaosDiv;
+
+                        var divEx = league["DivinePrice"]?.Value<double?>() ?? 0;
+                        if (divEx > 0 && chaosDiv > 0)
+                            exChaos = chaosDiv / divEx;
+                        break;
+                    }
                 }
             }
             catch { }
 
+            if (health.FailedRepeatedly)
+            {
+                return new RatePair(divChaos, exChaos);
+            }
+
             try
             {
-                var url = $"https://api.poe2scout.com/poe2/Leagues/{leagueEscaped}/Currencies/ByCategory?Category=currency&ReferenceCurrency=chaos&PerPage=250&Page=1";
-                var json = await Http.GetStringAsync(url).ConfigureAwait(false);
-                var items = JObject.Parse(json)["Items"] as JArray;
+                var url = $"{ScoutApiBaseUrl}/Leagues/{leagueEscaped}/Currencies/ByCategory?Category=currency&ReferenceCurrency=chaos&PerPage=250&Page=1";
+                var json = await health.GetAsync(url).ConfigureAwait(false);
+                if (json == null) return new RatePair(divChaos, exChaos);
+                var items = (ParseScoutResponse(json) as JObject)?["Items"] as JArray;
                 if (items != null)
                 {
                     foreach (var item in items)
@@ -669,11 +770,23 @@ namespace RitualHelper
             return new RatePair(divChaos, exChaos);
         }
 
+        private static JToken ParseScoutResponse(string json)
+        {
+            var token = JToken.Parse(json);
+            if (token.Type == JTokenType.String && token.Value<string>() is { } nestedJson)
+            {
+                token = JToken.Parse(nestedJson);
+            }
+
+            return token;
+        }
+
         private static async Task FetchScoutCurrencyCategoryAsync(
             string leagueEscaped,
             string category,
             Dictionary<string, double> flat,
-            Dictionary<string, string> pathNames)
+            Dictionary<string, string> pathNames,
+            ProviderFetchState health)
         {
             var page = 1;
             var pages = 1;
@@ -681,26 +794,27 @@ namespace RitualHelper
             {
                 try
                 {
-                    var url = $"https://api.poe2scout.com/poe2/Leagues/{leagueEscaped}/Currencies/ByCategory?Category={category}&ReferenceCurrency=chaos&PerPage=250&Page={page}";
-                    var json = await Http.GetStringAsync(url).ConfigureAwait(false);
-                    var data = JObject.Parse(json);
+                    var url = $"{ScoutApiBaseUrl}/Leagues/{leagueEscaped}/Currencies/ByCategory?Category={category}&ReferenceCurrency=chaos&PerPage=250&Page={page}";
+                    var json = await health.GetAsync(url).ConfigureAwait(false);
+                    if (json == null) break;
+                    if (ParseScoutResponse(json) is not JObject data) break;
                     pages = data["Pages"]?.Value<int?>() ?? 1;
 
                     if (data["Items"] is not JArray items) break;
 
-                    foreach (var item in items)
+                    foreach (var item in items.OfType<JObject>())
                     {
                         var price = item["CurrentPrice"]?.Value<double?>() ?? 0;
                         if (price <= 0) continue;
 
                         var text = item["Text"]?.ToString();
+                        var metadata = item["ItemMetadata"] as JObject;
                         AddFlatPrice(flat, text, price);
                         AddFlatPrice(flat, item["ApiId"]?.ToString(), price);
-                        AddFlatPrice(flat, item["ItemMetadata"]?["name"]?.ToString(), price);
-                        AddFlatPrice(flat, item["ItemMetadata"]?["base_type"]?.ToString(), price);
+                        AddFlatPrice(flat, metadata?["name"]?.ToString(), price);
+                        AddFlatPrice(flat, metadata?["base_type"]?.ToString(), price);
                         IndexPathName(pathNames, item["ApiId"]?.ToString(), text);
-                        // The localized shop label can include a third-party price suffix.
-                        // Index the item's language-independent ID alongside its icon.
+                        // UI names can be localized; the metadata basename is language independent.
                         IndexPathName(pathNames, item["BaseItemTypeId"]?.ToString()?.Split('/').LastOrDefault(), text);
                         IndexPathName(pathNames, ExtractIconBasename(item["IconUrl"]?.ToString()), text);
                     }
@@ -715,7 +829,8 @@ namespace RitualHelper
             string leagueEscaped,
             string category,
             Dictionary<string, List<UniquePriceListing>> uniques,
-            Dictionary<string, string> pathNames)
+            Dictionary<string, string> pathNames,
+            ProviderFetchState health)
         {
             var page = 1;
             var pages = 1;
@@ -723,26 +838,28 @@ namespace RitualHelper
             {
                 try
                 {
-                    var url = $"https://api.poe2scout.com/poe2/Leagues/{leagueEscaped}/Uniques/ByCategory?Category={category}&ReferenceCurrency=chaos&PerPage=250&Page={page}";
-                    var json = await Http.GetStringAsync(url).ConfigureAwait(false);
-                    var data = JObject.Parse(json);
+                    var url = $"{ScoutApiBaseUrl}/Leagues/{leagueEscaped}/Uniques/ByCategory?Category={category}&ReferenceCurrency=chaos&PerPage=250&Page={page}";
+                    var json = await health.GetAsync(url).ConfigureAwait(false);
+                    if (json == null) break;
+                    if (ParseScoutResponse(json) is not JObject data) break;
                     pages = data["Pages"]?.Value<int?>() ?? 1;
                     if (data["Items"] is not JArray items) break;
 
-                    foreach (var item in items)
+                    foreach (var item in items.OfType<JObject>())
                     {
                         var price = item["CurrentPrice"]?.Value<double?>() ?? 0;
                         if (price <= 0) continue;
 
+                        var metadata = item["ItemMetadata"] as JObject;
                         var listing = new UniquePriceListing
                         {
                             Name = item["Name"]?.ToString() ?? string.Empty,
                             Text = item["Text"]?.ToString() ?? string.Empty,
-                            BaseType = item["Type"]?.ToString() ?? item["ItemMetadata"]?["base_type"]?.ToString() ?? string.Empty,
+                            BaseType = item["Type"]?.ToString() ?? metadata?["base_type"]?.ToString() ?? string.Empty,
                             PriceChaos = price,
                             ExplicitMods = CombineModLists(
-                                item["ItemMetadata"]?["implicit_mods"]?.ToObject<List<string>>(),
-                                item["ItemMetadata"]?["explicit_mods"]?.ToObject<List<string>>()),
+                                ReadScoutModList(metadata?["implicit_mods"]),
+                                ReadScoutModList(metadata?["explicit_mods"])),
                         };
 
                         AddUniqueListing(uniques, listing);
@@ -754,6 +871,70 @@ namespace RitualHelper
 
                 page++;
             }
+        }
+
+        private static string SourceName(int source) => source == SourcePoeNinja ? "poe.ninja" : "poe2scout";
+
+        private sealed class ProviderFetchState
+        {
+            private readonly PriceSession session;
+
+            public ProviderFetchState(PriceSession session, string league)
+            {
+                this.session = session;
+                this.League = league;
+            }
+
+            public string League { get; }
+
+            private const int FailureThreshold = 2;
+
+            public int SuccessfulRequests { get; private set; }
+
+            public int ConsecutiveFailures { get; private set; }
+
+            public bool FailedRepeatedly => this.ConsecutiveFailures >= FailureThreshold;
+
+            /// <summary>Returns null when the request failed or did not answer with JSON.</summary>
+            public async Task<string?> GetAsync(string url)
+            {
+                var json = await this.session.GetAsync(url).ConfigureAwait(false);
+                if (json != null)
+                {
+                    this.SuccessfulRequests++;
+                    this.ConsecutiveFailures = 0;
+                }
+                else
+                {
+                    this.ConsecutiveFailures = this.session.IsRateLimited(url)
+                        ? FailureThreshold
+                        : this.ConsecutiveFailures + 1;
+                }
+
+                return json;
+            }
+        }
+
+        private static List<string> ReadScoutModList(JToken? token)
+        {
+            var mods = new List<string>();
+            if (token is not JArray entries)
+                return mods;
+
+            foreach (var entry in entries)
+            {
+                var description = entry switch
+                {
+                    JValue { Type: JTokenType.String } value => value.Value<string>(),
+                    JObject value => value["description"]?.ToString(),
+                    _ => null,
+                };
+
+                if (!string.IsNullOrWhiteSpace(description))
+                    mods.Add(description.Trim());
+            }
+
+            return mods;
         }
 
         private static List<string> CombineModLists(IReadOnlyList<string>? first, IReadOnlyList<string>? second)
@@ -812,52 +993,70 @@ namespace RitualHelper
                 add($"{listing.Name} {listing.BaseType}");
         }
 
-        private static async Task<RatePair> FetchFromNinjaAsync(Dictionary<string, double> flat, Dictionary<string, string> pathNames, double divChaos, double exChaos)
+        private static async Task<RatePair> FetchFromNinjaAsync(
+            Dictionary<string, double> flat,
+            Dictionary<string, string> pathNames,
+            double divChaos,
+            double exChaos,
+            ProviderFetchState health)
         {
-            var leagueParam = Uri.EscapeDataString(configuredLeague).Replace("%20", "+");
+            var leagueParam = Uri.EscapeDataString(health.League).Replace("%20", "+");
 
             foreach (var type in NinjaExchangeTypes)
             {
                 var url = $"https://poe.ninja/poe2/api/economy/exchange/current/overview?league={leagueParam}&type={type}";
-                var rates = await FetchNinjaExchangeApi(url, flat, pathNames, divChaos, exChaos).ConfigureAwait(false);
+                var rates = await FetchNinjaExchangeApi(url, flat, pathNames, divChaos, exChaos, health).ConfigureAwait(false);
                 divChaos = rates.DivChaos;
                 exChaos = rates.ExChaos;
+                if (health.FailedRepeatedly) return rates;
             }
 
-            return await FetchNinjaStashOverviewsAsync(flat, pathNames, divChaos, exChaos).ConfigureAwait(false);
+            return await FetchNinjaStashOverviewsAsync(flat, pathNames, divChaos, exChaos, health).ConfigureAwait(false);
         }
 
         private static async Task<RatePair> FetchNinjaStashOverviewsAsync(
             Dictionary<string, double> flat,
             Dictionary<string, string> pathNames,
             double divChaos,
-            double exChaos)
+            double exChaos,
+            ProviderFetchState health)
         {
-            var leagueParam = Uri.EscapeDataString(configuredLeague).Replace("%20", "+");
+            var leagueParam = Uri.EscapeDataString(health.League).Replace("%20", "+");
 
             foreach (var type in NinjaStashTypes)
             {
                 var url = $"https://poe.ninja/poe2/api/economy/stash/current/item/overview?league={leagueParam}&type={type}";
-                exChaos = await FetchNinjaStashApi(url, flat, pathNames, divChaos, exChaos).ConfigureAwait(false);
+                exChaos = await FetchNinjaStashApi(url, flat, pathNames, divChaos, exChaos, health).ConfigureAwait(false);
+                if (health.FailedRepeatedly) break;
             }
 
             return new RatePair(divChaos, exChaos);
         }
 
-        private static async Task<RatePair> FetchNinjaExchangeApi(string url, Dictionary<string, double> flat, Dictionary<string, string> pathNames, double divChaos, double exChaos)
+        private static async Task<RatePair> FetchNinjaExchangeApi(
+            string url,
+            Dictionary<string, double> flat,
+            Dictionary<string, string> pathNames,
+            double divChaos,
+            double exChaos,
+            ProviderFetchState health)
         {
             try
             {
-                var response = await Http.GetStringAsync(url).ConfigureAwait(false);
+                var response = await health.GetAsync(url).ConfigureAwait(false);
+                if (response == null) return new RatePair(divChaos, exChaos);
                 var data = JObject.Parse(response);
 
                 var primaryCurrency = data["core"]?["primary"]?.ToString() ?? "divine";
-                var rateToken = data["core"]?["rates"]?["exalted"];
-                if (rateToken != null)
-                {
-                    var r = rateToken.Value<double>();
-                    if (r > 0) DivineToExaltedRate = r;
-                }
+                // Read the rates before converting anything. `rates` lists units per base currency and
+                // leaves the base currency itself out.
+                double Per(string currency) =>
+                    string.Equals(primaryCurrency, currency, StringComparison.OrdinalIgnoreCase)
+                        ? 1.0
+                        : data["core"]?["rates"]?[currency]?.Value<double?>() ?? 0;
+                var chaosPerBase = Per("chaos");
+                if (chaosPerBase > 0 && Per("divine") > 0) divChaos = chaosPerBase / Per("divine");
+                if (chaosPerBase > 0 && Per("exalted") > 0) exChaos = chaosPerBase / Per("exalted");
 
                 var idToName = new Dictionary<string, string>();
                 var idToIcon = new Dictionary<string, string>();
@@ -888,11 +1087,6 @@ namespace RitualHelper
                         AddFlatPrice(flat, name, chaos);
                         if (idToIcon.TryGetValue(id, out var iconUrl))
                             IndexPathName(pathNames, ExtractIconBasename(iconUrl), name);
-
-                        if (name.Contains("Divine", StringComparison.OrdinalIgnoreCase))
-                            divChaos = chaos;
-                        if (name.Contains("Exalted", StringComparison.OrdinalIgnoreCase))
-                            exChaos = chaos;
                     }
                 }
             }
@@ -901,20 +1095,21 @@ namespace RitualHelper
             return new RatePair(divChaos, exChaos);
         }
 
-        private static async Task<double> FetchNinjaStashApi(string url, Dictionary<string, double> flat, Dictionary<string, string> pathNames, double divChaos, double exChaos)
+        private static async Task<double> FetchNinjaStashApi(
+            string url,
+            Dictionary<string, double> flat,
+            Dictionary<string, string> pathNames,
+            double divChaos,
+            double exChaos,
+            ProviderFetchState health)
         {
             try
             {
-                var response = await Http.GetStringAsync(url).ConfigureAwait(false);
+                var response = await health.GetAsync(url).ConfigureAwait(false);
+                if (response == null) return exChaos;
                 var data = JObject.Parse(response);
 
                 var primaryCurrency = data["core"]?["primary"]?.ToString() ?? "exalted";
-                var rateToken = data["core"]?["rates"]?["exalted"];
-                if (rateToken != null)
-                {
-                    var r = rateToken.Value<double>();
-                    if (r > 0) DivineToExaltedRate = r;
-                }
 
                 if (data["lines"] is JArray lines)
                 {
@@ -943,6 +1138,9 @@ namespace RitualHelper
             if (primaryCurrency.Equals("divine", StringComparison.OrdinalIgnoreCase))
                 return value * (divChaos > 0 ? divChaos : 1.0);
 
+            if (primaryCurrency.Equals("chaos", StringComparison.OrdinalIgnoreCase))
+                return value;
+
             return value * (exChaos > 0 ? exChaos : 0.1);
         }
 
@@ -961,95 +1159,6 @@ namespace RitualHelper
         {
             if (string.IsNullOrWhiteSpace(key)) return string.Empty;
             return Regex.Replace(key.Trim().ToLowerInvariant(), @"[^a-z0-9]+", "");
-        }
-
-        private static bool TryLoadCacheFromDisk()
-        {
-            if (string.IsNullOrEmpty(cacheFilePath) || !File.Exists(cacheFilePath)) return false;
-
-            try
-            {
-                var snapshot = JsonConvert.DeserializeObject<PriceCacheSnapshot>(File.ReadAllText(cacheFilePath));
-
-                // Written by a different (older) plugin version, or missing required data: discard it
-                // entirely so we never trust a stale-schema cache. A fresh fetch rebuilds it.
-                if (snapshot == null || snapshot.CacheVersion != CacheSchemaVersion || snapshot.FlatPricesChaos == null)
-                {
-                    DeleteCacheFromDisk();
-                    return false;
-                }
-
-                // Valid cache, but for a different source/league than currently selected — leave the file
-                // (the next fetch overwrites it) and just fall through to refetch.
-                if (snapshot.PriceSource != configuredSource) return false;
-                if (!string.Equals(snapshot.League, configuredLeague, StringComparison.OrdinalIgnoreCase)) return false;
-
-                lock (Gate)
-                {
-                    flatPricesChaos = new Dictionary<string, double>(snapshot.FlatPricesChaos, StringComparer.OrdinalIgnoreCase);
-                    uniqueListingsByName = snapshot.UniqueListings != null
-                        ? new Dictionary<string, List<UniquePriceListing>>(snapshot.UniqueListings, StringComparer.OrdinalIgnoreCase)
-                        : new Dictionary<string, List<UniquePriceListing>>(StringComparer.OrdinalIgnoreCase);
-                    pathBasenameToItemName = snapshot.PathBasenameToItemName != null
-                        ? new Dictionary<string, string>(snapshot.PathBasenameToItemName, StringComparer.OrdinalIgnoreCase)
-                        : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                    chaosPerDivine = snapshot.ChaosPerDivine > 0 ? snapshot.ChaosPerDivine : chaosPerDivine;
-                    chaosPerExalted = snapshot.ChaosPerExalted > 0 ? snapshot.ChaosPerExalted : chaosPerExalted;
-                    if (chaosPerExalted > 0)
-                        DivineToExaltedRate = chaosPerDivine / chaosPerExalted;
-                    lastFetchTime = snapshot.LastFetchUtc;
-                    LoadedItemCount = flatPricesChaos.Count + uniqueListingsByName.Values.Sum(v => v.Count);
-                }
-
-                return true;
-            }
-            catch
-            {
-                // Corrupt / unreadable / incompatible cache from an older version: remove it so it can't
-                // keep failing, and fall back to a fresh fetch.
-                DeleteCacheFromDisk();
-                return false;
-            }
-        }
-
-        private static void DeleteCacheFromDisk()
-        {
-            try
-            {
-                if (!string.IsNullOrEmpty(cacheFilePath) && File.Exists(cacheFilePath))
-                {
-                    File.Delete(cacheFilePath);
-                }
-            }
-            catch { }
-        }
-
-        private static void SaveCacheToDisk()
-        {
-            if (string.IsNullOrEmpty(cacheFilePath)) return;
-
-            try
-            {
-                PriceCacheSnapshot snapshot;
-                lock (Gate)
-                {
-                    snapshot = new PriceCacheSnapshot
-                    {
-                        CacheVersion = CacheSchemaVersion,
-                        PriceSource = configuredSource,
-                        League = configuredLeague,
-                        LastFetchUtc = lastFetchTime,
-                        ChaosPerDivine = chaosPerDivine,
-                        ChaosPerExalted = chaosPerExalted,
-                        FlatPricesChaos = new Dictionary<string, double>(flatPricesChaos, StringComparer.OrdinalIgnoreCase),
-                        UniqueListings = new Dictionary<string, List<UniquePriceListing>>(uniqueListingsByName, StringComparer.OrdinalIgnoreCase),
-                        PathBasenameToItemName = new Dictionary<string, string>(pathBasenameToItemName, StringComparer.OrdinalIgnoreCase),
-                    };
-                }
-
-                File.WriteAllText(cacheFilePath, JsonConvert.SerializeObject(snapshot, Formatting.Indented));
-            }
-            catch { }
         }
     }
 }
