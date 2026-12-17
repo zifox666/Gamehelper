@@ -293,6 +293,7 @@ namespace Atlas
         private readonly List<IntPtr> markerCandidates = new();
         private int cacheFrameCounter = int.MaxValue;   // force refresh on first frame
         private int cachedAtlasCount = -1;
+        private IntPtr cachedNodePanel;
         private const int CacheRefreshFrames = 20;       // rebuild static data ~3×/sec at 60fps
 
         // Per-frame memo for GetFinalTopLeft's parent-chain reads: every atlas node shares the
@@ -1099,7 +1100,6 @@ namespace Atlas
 
         public override void DrawUI()
         {
-            var inventoryPanel = InventoryPanel();
 
             var isGameHelperForeground = Process.GetCurrentProcess().MainWindowHandle == GetForegroundWindow();
             if (!Core.Process.Foreground && !isGameHelperForeground)
@@ -1121,7 +1121,9 @@ namespace Atlas
 
             var drawList = ImGui.GetBackgroundDrawList();
 
-            drawList.ChannelsSplit(4);
+            bool controller = Core.GHSettings.EnableControllerMode || Settings.ControllerMode;
+            if (!controller && InventoryPanel())
+                return;
 
             var atlasPanelAddr = GetAtlasPanelAddress();
             var atlasUi = atlasPanelAddr == IntPtr.Zero ? default : Read<UiElement>(atlasPanelAddr);
@@ -1175,16 +1177,16 @@ namespace Atlas
             {
                 // cacheFrameCounter is left past the threshold (not incremented) so a re-enable
                 // triggers a fresh read on the very next frame instead of waiting an interval.
-                drawList.ChannelsMerge();
                 return;
             }
 
             // Rebuild the slow-changing per-node data only on an interval (or when the node count
             // changes / cache is empty).
-            if (++cacheFrameCounter >= CacheRefreshFrames || cachedAtlasCount != atlasCount || nodeCache.Count == 0)
+            if (cachedNodePanel != atlasPanelAddr || ++cacheFrameCounter >= CacheRefreshFrames || cachedAtlasCount != atlasCount || nodeCache.Count == 0)
             {
                 this.RefreshNodeCache(atlasUi, atlasCount);
                 this.RefreshHideoutCache(atlasPanelAddr);
+                cachedNodePanel = atlasPanelAddr;
                 cacheFrameCounter = 0;
             }
 
@@ -1226,9 +1228,7 @@ namespace Atlas
 
             using (new FontScaleScope(uiScale))
             {
-                if (!(Core.GHSettings.EnableControllerMode || Settings.ControllerMode))
-                    if (inventoryPanel)
-                        return;
+                drawList.ChannelsSplit(4);
 
                 // ── Route planning (shortest hops over the revealed atlas edges) ──────────
                 // Built once per frame when a routed target is wanted: the edge graph from
@@ -1815,7 +1815,7 @@ namespace Atlas
 
         private void RefreshNodeCache(UiElement atlasUi, int atlasCount)
         {
-            if (this.TryRefreshNodeCacheFromCore(atlasCount))
+            if (!(Core.GHSettings.EnableControllerMode || Settings.ControllerMode) && this.TryRefreshNodeCacheFromCore(atlasCount))
                 this.AppendMistNodesMissedByCore(atlasUi, atlasCount);
             else
                 this.RefreshNodeCacheSelf(atlasUi, atlasCount);

@@ -52,6 +52,8 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         private Rarity entityRarityFilter;
         private byte filterBy;
         private int lastSleepingScanCount;
+        private uint terrainAreaHash;
+        private long nextTerrainRead;
 
         private StdVector environmentPtr;
         private readonly List<int> environments;
@@ -256,31 +258,24 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             var reader = Core.Process.Handle;
             var data = reader.ReadMemory<AreaInstanceOffsets>(this.Address);
 
-            if (hasAddressChanged)
+            if (hasAddressChanged || (data.CurrentAreaHash != 0 && data.CurrentAreaHash != this.terrainAreaHash))
             {
                 this.Cleanup(true);
-                this.TerrainMetadata = data.TerrainMetadata;
-                this.CurrentAreaLevel = data.CurrentAreaLevel;
+                this.terrainAreaHash = data.CurrentAreaHash;
                 this.AreaHash = $"{data.CurrentAreaHash:X}";
-                if (this.TryGetTerrainDimensions(out _, out _, out _, out _))
-                {
-                    this.GridWalkableData = reader.ReadStdVector<byte>(
-                        this.TerrainMetadata.GridWalkableData);
-                    this.GridHeightData = this.GetTerrainHeight();
-                    this.TgtTilesLocations = this.GetTgtFileData();
-                }
-                else
-                {
-                    this.GridWalkableData = Array.Empty<byte>();
-                    this.GridHeightData = Array.Empty<float[]>();
-                    this.TgtTilesLocations = new();
-                    Console.WriteLine(
-                        $"[AreaInstance] Rejected invalid terrain metadata at 0x{this.Address.ToInt64():X}: " +
-                        $"TotalTiles={this.TerrainMetadata.TotalTiles}, " +
-                        $"TileDetails={this.TerrainMetadata.TileDetailsPtr}. " +
-                        $"Terrain must fit within {MaxTerrainGridCells:N0} grid cells and have a matching tile vector. " +
-                        "The area may exceed the size limit, or the AreaInstance/TerrainMetadata offsets may have shifted.");
-                }
+                this.TerrainMetadata = default;
+                this.GridWalkableData = Array.Empty<byte>();
+                this.GridHeightData = Array.Empty<float[]>();
+                this.TgtTilesLocations.Clear();
+                this.nextTerrainRead = 0;
+            }
+
+            this.CurrentAreaLevel = data.CurrentAreaLevel;
+            if ((this.GridHeightData.Length == 0 || this.GridWalkableData.Length == 0) &&
+                Environment.TickCount64 >= this.nextTerrainRead)
+            {
+                this.nextTerrainRead = Environment.TickCount64 + 500;
+                this.ReadPendingTerrain(data.TerrainMetadata);
             }
 
             this.UpdateEnvironmentAndCaches(data.Environments);
@@ -288,6 +283,32 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             this.Player.Address = data.PlayerInfo.LocalPlayerPtr;
             this.UpdateEntities(data.Entities.AwakeEntities, this.AwakeEntities, true);
             this.AddEntityBackedPlayerBuffs();
+        }
+
+        private void ReadPendingTerrain(TerrainStruct metadata)
+        {
+            this.TerrainMetadata = metadata;
+            if (!this.TryGetTerrainDimensions(out int columns, out int rows, out _, out _))
+                return;
+
+            var reader = Core.Process.Handle;
+            if (this.GridWalkableData.Length == 0 && metadata.BytesPerRow > 0)
+            {
+                var walkable = reader.ReadStdVector<byte>(metadata.GridWalkableData);
+                if (walkable.Length > 0 && walkable.Length % metadata.BytesPerRow == 0)
+                    this.GridWalkableData = walkable;
+            }
+
+            if (this.GridHeightData.Length != 0)
+                return;
+
+            var tiles = reader.ReadStdVector<TileStructure>(metadata.TileDetailsPtr);
+            if (tiles.Length != columns * rows)
+                return;
+
+            var heights = this.GetTerrainHeight(tiles);
+            this.TgtTilesLocations = this.GetTgtFileData(tiles);
+            this.GridHeightData = heights;
         }
 
         private void AddEntityBackedPlayerBuffs()
@@ -460,7 +481,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             });
         }
 
-        private Dictionary<string, List<Vector2>> GetTgtFileData()
+        private Dictionary<string, List<Vector2>> GetTgtFileData(TileStructure[] tileData)
         {
             if (!this.TryGetTerrainDimensions(out var tileCountX, out _, out _, out _))
             {
@@ -468,7 +489,6 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             }
 
             var reader = Core.Process.Handle;
-            var tileData = reader.ReadStdVector<TileStructure>(this.TerrainMetadata.TileDetailsPtr);
             var ret = new Dictionary<string, List<Vector2>>();
             object mylock = new();
             Parallel.For(
@@ -533,7 +553,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             return ret;
         }
 
-        private float[][] GetTerrainHeight()
+        private float[][] GetTerrainHeight(TileStructure[] tileData)
         {
             if (!this.TryGetTerrainDimensions(
                     out var tileCountX,
@@ -547,7 +567,6 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             var rotationHelper = Core.RotationSelector.Values;
             var rotatorMetrixHelper = Core.RotatorHelper.Values;
             var reader = Core.Process.Handle;
-            var tileData = reader.ReadStdVector<TileStructure>(this.TerrainMetadata.TileDetailsPtr);
             var subTileHeightCache = new ConcurrentDictionary<IntPtr, sbyte[]>();
             Parallel.For(0, tileData.Length, index =>
             {

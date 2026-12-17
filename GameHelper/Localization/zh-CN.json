@@ -104,6 +104,7 @@
   "settings.tools.data_visualization": "Data Visualization (DV)",
   "settings.tools.performance_profiler": "性能分析器",
   "settings.tools.memory_read_diagnostics": "内存读取诊断",
+  "settings.tools.offset_helper": "偏移助手（OH）",
   "settings.tools.krangled_passive_detector": "Krangled 被动检测器",
   "settings.misc.title": "杂项配置",
   "settings.misc.fix_taskbar": "修复任务栏不显示",

@@ -518,7 +518,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             var data1 = reader.ReadMemory<ImportantUiElementsOffsets>(Core.GHSettings.IsTaiwanClient ? this.Address - 0x08 : this.Address);
             if (Core.GHSettings.EnableControllerMode)
             {
-                this.UpdateMapAddresses(ResolveChildAddress(this.Address, [6]));
+                this.UpdateControllerMaps(data1.ControllerModeMapParentPtr);
                 this.UpdateWorldMapPanelAddresses(ResolveChildAddress(this.Address, [23]), ResolveChildAddress(this.Address, [26]));
                 if (this.IsCoopMode())
                 {
@@ -552,6 +552,119 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             this.GemcuttingPanel.Address = ValidUiElementOrZero(data1.GemcuttingPanelPtr);
             this.SupportGemcuttingPanel.Address = ValidUiElementOrZero(data1.SupportGemcuttingPanelPtr);
             this.UpdateAtlasMapData();
+        }
+
+        public UiElementBase? GetUiElementAtPath(int[] path)
+        {
+            var address = ResolveChildAddress(this.Address, path);
+            return address == IntPtr.Zero ? null : new UiElementBase(address, this.rootCache);
+        }
+
+        private int controllerMapParentIndex = 2;
+        private IntPtr lastControllerRoot;
+        private long nextControllerMapSearch;
+
+        private void UpdateControllerMaps(IntPtr controllerParent)
+        {
+            // The same controller HUD has placed the map container at index 0 and 2
+            // across area transitions. Validate the cached slot against the current root.
+            var root = this.Address;
+            var parent = ResolveChildAddress(root, [this.controllerMapParentIndex]);
+            if (this.TrySetControllerViewports(parent))
+                return;
+
+            long now = Environment.TickCount64;
+            if (root != this.lastControllerRoot || now >= this.nextControllerMapSearch)
+            {
+                this.lastControllerRoot = root;
+                this.nextControllerMapSearch = now + 250;
+                var reader = Core.Process.Handle;
+                if (reader.TryReadMemory<UiElementBaseOffset>(root, out var hud) && hud.Self == root)
+                {
+                    long count = hud.ChildrensPtr.TotalElements(IntPtr.Size);
+                    if (count > 0 && count <= 512)
+                    {
+                        var children = reader.ReadMemoryArray<IntPtr>(hud.ChildrensPtr.First, (int)count);
+                        for (int i = 0; i < children.Length; i++)
+                        {
+                            if (i != this.controllerMapParentIndex && this.TrySetControllerViewports(children[i]))
+                            {
+                                this.controllerMapParentIndex = i;
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (controllerParent != IntPtr.Zero &&
+                Core.Process.Handle.TryReadMemory<MapParentStruct>(controllerParent, out var maps) &&
+                TrySetMapPair(controllerParent, maps.LargeMapPtr, maps.MiniMapPtr))
+                return;
+
+            parent = ResolveChildAddress(this.Address, [6]);
+            if (!TrySetMapPair(parent, ResolveChildAddress(parent, [0]), ResolveChildAddress(parent, [1])))
+            {
+                this.LargeMap.Address = IntPtr.Zero;
+                this.MiniMap.Address = IntPtr.Zero;
+            }
+        }
+
+        private bool TrySetControllerViewports(IntPtr parent)
+        {
+            var reader = Core.Process.Handle;
+            if (parent == IntPtr.Zero || !reader.TryReadMemory<UiElementBaseOffset>(parent, out var container) ||
+                container.Self != parent || container.ParentPtr != this.Address ||
+                (container.Flags & ~IsVisibleMask) != 0x5026F5)
+                return false;
+
+            long count = container.ChildrensPtr.TotalElements(IntPtr.Size);
+            if (count <= 0 || count > 16)
+                return false;
+
+            var large = IntPtr.Zero;
+            var mini = IntPtr.Zero;
+            foreach (var child in reader.ReadMemoryArray<IntPtr>(container.ChildrensPtr.First, (int)count))
+            {
+                if (child == IntPtr.Zero || !reader.TryReadMemory<MapUiElementOffset>(child, out var map) ||
+                    map.UiElementBase.Self != child || map.UiElementBase.ParentPtr != parent ||
+                    !float.IsNormal(map.Zoom) || map.Zoom <= 0)
+                    continue;
+
+                switch (map.UiElementBase.Flags & ~IsVisibleMask)
+                {
+                    case 0x5026F1 when map.UiElementBase.UnscaledSize.X == 0 && map.UiElementBase.UnscaledSize.Y == 0:
+                        large = child;
+                        break;
+                    case 0x5026F5 when map.UiElementBase.UnscaledSize.X > 0 && map.UiElementBase.UnscaledSize.Y > 0:
+                        mini = child;
+                        break;
+                }
+            }
+
+            if (large == IntPtr.Zero && mini == IntPtr.Zero)
+                return false;
+
+            this.LargeMap.Address = large;
+            this.MiniMap.Address = mini;
+            return true;
+        }
+
+        private bool TrySetMapPair(IntPtr parent, IntPtr large, IntPtr mini)
+        {
+            var reader = Core.Process.Handle;
+            if (parent == IntPtr.Zero || large == IntPtr.Zero || mini == IntPtr.Zero || large == mini ||
+                !reader.TryReadMemory<MapUiElementOffset>(large, out var big) ||
+                !reader.TryReadMemory<MapUiElementOffset>(mini, out var small) ||
+                big.UiElementBase.Self != large || small.UiElementBase.Self != mini ||
+                big.UiElementBase.ParentPtr != parent || small.UiElementBase.ParentPtr != parent ||
+                big.UiElementBase.Vtable == IntPtr.Zero || big.UiElementBase.Vtable != small.UiElementBase.Vtable ||
+                !float.IsNormal(big.Zoom) || big.Zoom <= 0 || !float.IsNormal(small.Zoom) || small.Zoom <= 0)
+                return false;
+
+            this.LargeMap.Address = large;
+            this.MiniMap.Address = mini;
+            return true;
         }
 
         private void UpdateMapAddresses(IntPtr mapParent)

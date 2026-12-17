@@ -55,6 +55,7 @@ namespace Radar
         private ActiveCoroutine? onGameClose;
         private ActiveCoroutine? onAreaChange;
         private IntPtr observedAreaInstanceAddress;
+        private long nextTextureAttempt;
         private string observedAreaHash = string.Empty;
 
         private string currentAreaName = string.Empty;
@@ -467,10 +468,7 @@ namespace Radar
 
             if (largeMap.IsVisible && !Core.States.InGameStateObject.GameUi.WorldMapPanel.IsVisible)
             {
-                if (this.largeMapDiagonalLength <= 0)
-                {
-                    this.UpdateLargeMapDetails();
-                }
+                this.UpdateLargeMapDetails();
 
                 var largeMapRealCenter = largeMap.Center + largeMap.Shift + largeMap.DefaultShift;
                 // Calibrated biases baked in so LargeMapXOffset/LargeMapYOffset default to 0.
@@ -500,10 +498,7 @@ namespace Radar
 
             if (miniMap.IsVisible)
             {
-                if (this.miniMapDiagonalLength <= 0)
-                {
-                    this.UpdateMiniMapDetails();
-                }
+                this.UpdateMiniMapDetails();
 
                 Helper.DiagonalLength = this.miniMapDiagonalLength;
                 // Calibrated baseline baked in so MiniMapZoomMultiplier = 1.0 produces correct placement.
@@ -2492,10 +2487,18 @@ namespace Radar
         private void RefreshAreaIfIdentityChanged()
         {
             var instance = Core.States.InGameStateObject.CurrentAreaInstance;
-            if (instance.Address == IntPtr.Zero ||
-                (instance.Address == this.observedAreaInstanceAddress &&
-                 instance.AreaHash == this.observedAreaHash))
+            if (instance.Address == IntPtr.Zero)
+                return;
+
+            var areaName = Core.States.InGameStateObject.CurrentWorldInstance.AreaDetails.Id;
+            if (instance.Address == this.observedAreaInstanceAddress &&
+                instance.AreaHash == this.observedAreaHash &&
+                (string.IsNullOrEmpty(areaName) || this.currentAreaName == areaName))
             {
+                if (this.Settings.DrawWalkableMap && this.walkableMapTexture == IntPtr.Zero &&
+                    instance.GridWalkableData.Length > 0 && instance.GridHeightData.Length > 0 &&
+                    Environment.TickCount64 >= this.nextTextureAttempt)
+                    this.GenerateMapTexture();
                 return;
             }
 
@@ -2612,6 +2615,7 @@ namespace Radar
 
         private void GenerateMapTexture()
         {
+            this.nextTextureAttempt = Environment.TickCount64 + 1000;
             if (Core.States.GameCurrentState is not (GameStateTypes.InGameState or GameStateTypes.EscapeState))
             {
                 return;
