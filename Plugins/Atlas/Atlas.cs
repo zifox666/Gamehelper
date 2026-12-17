@@ -43,7 +43,7 @@ namespace Atlas
         // NOTE: this plugin takes GridPosition from GameHelper's AtlasMapNode, so the core fix covers it.
         // 0.5.5: 0x5A8 -> 0x590 (the panel took a plain -0x18; see the core's ImportantUiElements for
         // the evidence, including why 0x578 is the ritual candidate table and not this).
-        private const int AtlasConnectionsVectorOffset = 0x5F0; // 1.0: 0x590 -> 0x5E8; 1.0 patch 2026-12-15: +0x8 (live: 1026 edges, stride 0x14)
+        private const int AtlasConnectionsVectorOffset = 0x5F8; // 1.0: 0x590 -> 0x5E8; 2026-12-15: +0x8; 2026-12-17: +0x8 (live: 2258 edges, found by the self-calibration in BuildConnectionGraph)
 
         // fp of the "you are here" marker child (shares the node-list container fp, not the
         // map-node fp 0x542EF3). Used to locate the player's current atlas node by screen position.
@@ -2103,15 +2103,70 @@ namespace Atlas
         // Adjacency graph of the revealed atlas, built from the panel's connection (edge) list at
         // panel+0x5A8. Keyed by grid position; undirected. Source/Target are grid coords that match
         // each node's grid (node+0x320).
-        private static Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>> BuildConnectionGraph(IntPtr atlasPanelAddr)
+        private Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>> BuildConnectionGraph(IntPtr atlasPanelAddr)
         {
             var graph = new Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>>();
             if (atlasPanelAddr == IntPtr.Zero)
                 return graph;
 
-            var vec = Read<StdVector>(atlasPanelAddr + AtlasConnectionsVectorOffset);
-            if (!TryVectorCount<AtlasConnectionEdge>(vec, out int count))
+            // The edge list moves with almost every game patch (0x5A8 -> 0x590 -> 0x5E8 -> 0x5F0 ...), and a
+            // stale offset fails SILENTLY: the graph comes out empty, every route finds no path, and the
+            // route lines just vanish (2026-12-17 patch). So the offset is VALIDATED against the nodes read
+            // this frame -- an edge's ends must be real node grids -- and, when it fails, re-found by
+            // scanning the panel for the one vector of 0x14-byte entries whose ends are node grids.
+            var grids = new HashSet<StdTuple2D<int>>();
+            foreach (var nd in nodeCache) grids.Add(nd.GridPosition);
+            if (grids.Count < 2)
                 return graph;
+
+            if (!this.TryReadConnections(atlasPanelAddr, connectionsOffset, grids, graph))
+            {
+                long now = Environment.TickCount64;
+                if (now < nextConnectionsProbe)
+                    return graph;
+                nextConnectionsProbe = now + 2000;   // a failed probe costs a few hundred reads: not every frame
+
+                for (int off = ConnectionsProbeStart; off <= ConnectionsProbeEnd; off += 8)
+                {
+                    if (off == connectionsOffset) continue;
+                    graph.Clear();
+                    if (this.TryReadConnections(atlasPanelAddr, off, grids, graph))
+                    {
+                        connectionsOffset = off;
+                        return graph;
+                    }
+                }
+
+                graph.Clear();
+            }
+
+            return graph;
+        }
+
+        // Current edge-list offset: starts at the last measured value, re-found by BuildConnectionGraph.
+        private int connectionsOffset = AtlasConnectionsVectorOffset;
+        private long nextConnectionsProbe;
+        private const int ConnectionsProbeStart = 0x400;
+        private const int ConnectionsProbeEnd = 0x900;
+
+        // Reads the edge vector at panel+offset into `graph` if it looks real: at least 8 edges, and at
+        // least 70% of a sample of them join two node grids read this frame.
+        private bool TryReadConnections(IntPtr atlasPanelAddr, int offset, HashSet<StdTuple2D<int>> grids,
+            Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>> graph)
+        {
+            var vec = Read<StdVector>(atlasPanelAddr + offset);
+            if (!TryVectorCount<AtlasConnectionEdge>(vec, out int count) || count < 8)
+                return false;
+
+            int sample = Math.Min(count, 32), hits = 0;
+            for (int i = 0; i < sample; i++)
+            {
+                var e = ReadVectorAt<AtlasConnectionEdge>(vec, i * count / sample);
+                if (grids.Contains(e.Source) && grids.Contains(e.Target) && !e.Source.Equals(e.Target)) hits++;
+            }
+
+            if (hits * 10 < sample * 7)
+                return false;
 
             for (int i = 0; i < count; i++)
             {
@@ -2122,7 +2177,7 @@ namespace Atlas
                 AddEdge(graph, e.Target, e.Source);
             }
 
-            return graph;
+            return true;
         }
 
         private static void AddEdge(
