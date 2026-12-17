@@ -57,10 +57,10 @@ namespace RitualPlanner
                 try
                 {
                     var dir = Path.Combine(root, plugin);
-                    var settings = Path.Combine(dir, "config", "settings.txt");
+                    var settings = global::GameHelper.Plugin.UserStorage.GetPluginConfig(dir);
                     if (string.IsNullOrWhiteSpace(league) && File.Exists(settings))
                         league = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(settings))["League"]?.ToString();
-                    var file = Path.Combine(dir, "price_cache.json");
+                    var file = global::GameHelper.Plugin.UserStorage.GetCacheFile(dir, "price_cache.json");
                     if (!File.Exists(file)) continue;
                     var cache = JsonConvert.DeserializeObject<Cache>(File.ReadAllText(file));
                     if (cache?.FlatPricesChaos == null || cache.FlatPricesChaos.Count == 0 ||

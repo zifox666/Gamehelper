@@ -112,9 +112,9 @@ namespace PlayerBuffBar
             "endurance_charge",
         };
 
-        internal static string IconsDirectory(string pluginDirectory) => Path.Combine(pluginDirectory, "icons");
+        internal static string IconsDirectory(string pluginDirectory) => global::GameHelper.Plugin.UserStorage.GetCacheFile(pluginDirectory, "icons");
 
-        internal static string IconMapPath(string pluginDirectory) => Path.Combine(pluginDirectory, "config", "icon_map.json");
+        internal static string IconMapPath(string pluginDirectory) => global::GameHelper.Plugin.UserStorage.GetPluginConfig(pluginDirectory, "icon_map.json");
 
         internal static string DownloadLogPath(string pluginDirectory) => Path.Combine(pluginDirectory, "icon_download.log");
 

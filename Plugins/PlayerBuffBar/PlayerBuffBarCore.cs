@@ -22,7 +22,7 @@
     {
         private readonly BuffIconLoader iconLoader = new();
 
-        private string SettingsPath => Path.Join(this.DllDirectory, "config", "settings.txt");
+        private string SettingsPath => get_plugin_config();
         private readonly string[] watchlistBuffers = new string[PlayerBuffBarSettings.MaxBuffBars];
         private readonly bool[] watchlistEditorDirtyPerBar = new bool[PlayerBuffBarSettings.MaxBuffBars];
         private string dumpStatusLine = string.Empty;

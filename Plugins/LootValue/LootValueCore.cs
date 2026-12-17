@@ -74,7 +74,7 @@ namespace LootValue
         private readonly List<ExchangePriceLabel> cachedExchangeLabels = new();
         private DateTime nextExchangeScanUtc = DateTime.MinValue;
 
-        private string SettingPathname => Path.Join(this.DllDirectory, "config", "settings.txt");
+        private string SettingPathname => get_plugin_config();
 
         /// <inheritdoc/>
         public override void OnEnable(bool isGameOpened)
@@ -132,7 +132,7 @@ namespace LootValue
 
             foreach (var pluginName in new[] { "StashValueByZx0", "StashValue" })
             {
-                var legacyPath = Path.Join(pluginsDirectory, pluginName, "config", "settings.txt");
+                var legacyPath = global::GameHelper.Plugin.UserStorage.GetPluginConfig(Path.Join(pluginsDirectory, pluginName));
                 if (!File.Exists(legacyPath)) continue;
 
                 try

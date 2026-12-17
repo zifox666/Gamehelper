@@ -18,7 +18,7 @@ namespace SekhemaHelper
 
     public sealed class SekhemaHelperCore : PCore<SekhemaHelperSettings>
     {
-        private string SettingPathname => Path.Join(DllDirectory, "config", "settings.txt");
+        private string SettingPathname => get_plugin_config();
 
         // UI localization via GameHelper's per-plugin dictionaries (Localization\<lang>.json next to the
         // dll). Lazy so it's ready even if a Draw* runs before OnEnable. English literal fallback at each
@@ -396,14 +396,14 @@ namespace SekhemaHelper
             if (this.scanHonourRequested)
             {
                 this.scanHonourRequested = false;
-                HonourReader.DumpCandidates(Path.Join(DllDirectory, "config", "honour_scan.txt"));
+                HonourReader.DumpCandidates(get_plugin_config("honour_scan.txt"));
             }
 
             if (this.scanHonourByValueRequested)
             {
                 this.scanHonourByValueRequested = false;
                 HonourReader.ScanForPair(this.honourScanCur, this.honourScanMax,
-                    Path.Join(DllDirectory, "config", "honour_byvalue.txt"));
+                    get_plugin_config("honour_byvalue.txt"));
             }
 
             // The route draws into its own transparent culling windows (like Radar), not this draw
@@ -419,7 +419,7 @@ namespace SekhemaHelper
             if (this.dumpFloorRequested)
             {
                 this.dumpFloorRequested = false;
-                FloorReader.Dump(Path.Join(DllDirectory, "config", "sekhema_floor_dump.txt"));
+                FloorReader.Dump(get_plugin_config("sekhema_floor_dump.txt"));
             }
 
             var gameUi = Core.States.InGameStateObject.GameUi;
@@ -489,7 +489,7 @@ namespace SekhemaHelper
             if (this.researchSaveFloorRequested)
             {
                 this.researchSaveFloorRequested = false;
-                FloorResearch.SaveFloor(Path.Join(DllDirectory, "config", "sekhema_research"));
+                FloorResearch.SaveFloor(get_plugin_config("sekhema_research"));
             }
 
             this.weightCalculator ??= new WeightCalculator(Settings);

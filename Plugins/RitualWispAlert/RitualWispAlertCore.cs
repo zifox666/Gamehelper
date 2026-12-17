@@ -27,7 +27,7 @@ namespace RitualWispAlert
         private const float GridUnitsPerMeter = 10f;
         private const float WorldUnitsPerGridUnit = 250f / 23f;
 
-        private string SettingsPath => Path.Join(this.DllDirectory, "config", "settings.txt");
+        private string SettingsPath => get_plugin_config();
 
         /// <inheritdoc/>
         public override void OnEnable(bool isGameOpened)
@@ -59,7 +59,7 @@ namespace RitualWispAlert
             var pluginsDirectory = Directory.GetParent(this.DllDirectory)?.FullName;
             if (pluginsDirectory == null) return false;
 
-            var legacyPath = Path.Join(pluginsDirectory, "RitualHelper", "config", "settings.txt");
+            var legacyPath = global::GameHelper.Plugin.UserStorage.GetPluginConfig(Path.Join(pluginsDirectory, "RitualHelper"));
             if (!File.Exists(legacyPath)) return false;
 
             try

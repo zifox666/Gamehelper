@@ -72,8 +72,8 @@ namespace LootTracker
 
     public sealed partial class LootTrackerCore
     {
-        private string SessionsDir => Path.Join(this.DllDirectory, "config", "sessions");
-        private string ActiveSessionPathname => Path.Join(this.DllDirectory, "config", "active.json");
+        private string SessionsDir => get_plugin_config("sessions");
+        private string ActiveSessionPathname => get_plugin_config("active.json");
         private DateTime nextAutoSaveUtc = DateTime.MinValue;
 
         // Autosave the live session to active.json. Called on zone transitions, on a ~20s timer (to catch

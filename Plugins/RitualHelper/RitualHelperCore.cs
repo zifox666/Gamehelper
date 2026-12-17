@@ -58,7 +58,7 @@ namespace RitualHelper
         private IntPtr scannedGridAddr = IntPtr.Zero;
         private DateTime nextScanUtc = DateTime.MinValue;
 
-        private string SettingPathname => Path.Join(this.DllDirectory, "config", "settings.txt");
+        private string SettingPathname => get_plugin_config();
 
         public override void DrawSettings()
         {

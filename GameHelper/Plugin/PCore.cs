@@ -20,6 +20,14 @@ namespace GameHelper.Plugin
         /// </summary>
         public string DllDirectory = null!;
 
+        /// <summary>Absolute path for a persistent file owned by this plugin.</summary>
+        protected string get_plugin_config(string file = "settings.txt") =>
+            UserStorage.GetPluginConfig(this.DllDirectory, file);
+
+        /// <summary>Absolute path for a disposable cache owned by this plugin.</summary>
+        protected string get_cache_file(string file) =>
+            UserStorage.GetCacheFile(this.DllDirectory, file);
+
         /// <summary>
         ///     Gets or sets the plugin settings.
         /// </summary>

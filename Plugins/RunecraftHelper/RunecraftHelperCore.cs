@@ -207,12 +207,12 @@ namespace RunecraftHelper
         private Dictionary<string, string> metaToLocalName = new(StringComparer.Ordinal);
         private DateTime metaToLocalNextTryUtc = DateTime.MinValue;
 
-        private string SettingPathname => Path.Join(this.DllDirectory, "config", "settings.txt");
-        private string PriceCachePathname => Path.Join(this.DllDirectory, "config", "prices.json");
+        private string SettingPathname => get_plugin_config();
+        private string PriceCachePathname => get_cache_file("prices.json");
 
         // poe.ninja's economyLeagues list (see NinjaLeagues). League-independent by design — the file
         // name must NOT carry a league, it caches the list of leagues itself.
-        private string LeagueCachePathname => Path.Join(this.DllDirectory, "config", "leagues.json");
+        private string LeagueCachePathname => get_cache_file("leagues.json");
 
         // Localization: JSON dictionaries in <plugin>/Localization/<lang-code>.json, keyed by the stable keys
         // used at the call sites. Resolves against GameHelper's selected UI language (OverlayLocalization.

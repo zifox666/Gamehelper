@@ -32,7 +32,7 @@ namespace AmanamuVoidAlert
         private readonly Stopwatch enableTimer = Stopwatch.StartNew();
         private ActiveCoroutine? onAreaChange;
 
-        private string SettingsPath => Path.Join(this.DllDirectory, "config", "settings.txt");
+        private string SettingsPath => get_plugin_config();
 
         public override void OnEnable(bool isGameOpened)
         {

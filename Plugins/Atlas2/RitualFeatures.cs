@@ -43,7 +43,7 @@ namespace Atlas2
         private const int PanelCandTableEndOffset = 0x5D8;
         private const int CandTableEntryStride = 0x44;
         private const int CandTableMaxCandidates = 5;
-        private string RitualRollLogPathname => Path.Join(DllDirectory, "config", "ritual_roll_log.jsonl");
+        private string RitualRollLogPathname => get_plugin_config("ritual_roll_log.jsonl");
         private static IntPtr Handle;
         private static int handlePid;
         private static void EnsureProcessHandle()

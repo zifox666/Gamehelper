@@ -129,12 +129,12 @@ namespace LootTracker
         private string L(string key, string fallback) => this.Loc.T(key, fallback);
         private string LF(string key, string fallback, params object[] args) => this.Loc.F(key, fallback, args);
 
-        private string SettingPathname => Path.Join(this.DllDirectory, "config", "settings.txt");
-        private string PriceCachePathname => Path.Join(this.DllDirectory, "config", "prices.json");
+        private string SettingPathname => get_plugin_config();
+        private string PriceCachePathname => get_cache_file("prices.json");
 
         // poe.ninja's economyLeagues list (see NinjaLeagues). League-independent by design — the file
         // name must NOT carry a league, it caches the list of leagues itself.
-        private string LeagueCachePathname => Path.Join(this.DllDirectory, "config", "leagues.json");
+        private string LeagueCachePathname => get_cache_file("leagues.json");
         private string MetaArtPathname => Path.Join(this.DllDirectory, "metaArt.json");
         private string IconsDir => Path.Join(this.DllDirectory, "icons");
 

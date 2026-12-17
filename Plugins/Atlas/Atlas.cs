@@ -129,10 +129,10 @@ namespace Atlas
             public StdTuple2D<int> Target;
         }
 
-        private string SettingPathname => Path.Join(DllDirectory, "config", "settings.txt");
-        private string MapGroupsPathname => Path.Join(DllDirectory, "config", "mapgroups.json");
-        private string MapRatingsPathname => Path.Join(DllDirectory, "config", "mapratings.json");
-        private string RitualRollLogPathname => Path.Join(DllDirectory, "config", "ritual_roll_log.jsonl");
+        private string SettingPathname => get_plugin_config();
+        private string MapGroupsPathname => get_plugin_config("mapgroups.json");
+        private string MapRatingsPathname => get_plugin_config("mapratings.json");
+        private string RitualRollLogPathname => get_plugin_config("ritual_roll_log.jsonl");
         private string NewGroupName = string.Empty;
 
         // ── UI-chrome localization (GameHelper PluginLocalization; Localization\<lang>.json next to the

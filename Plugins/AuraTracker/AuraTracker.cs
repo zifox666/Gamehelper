@@ -26,7 +26,7 @@ namespace AuraTracker
         private ActiveCoroutine? onAreaChange;
         private Vector2? defaultLargeMapCenter;
 
-        private string SettingsPath => Path.Join(this.DllDirectory, "config", "AuraTracker.settings.json");
+        private string SettingsPath => get_plugin_config("AuraTracker.settings.json");
 
         public override void OnEnable(bool isGameOpened)
         {

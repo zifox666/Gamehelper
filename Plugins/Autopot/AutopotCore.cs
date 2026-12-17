@@ -36,7 +36,11 @@ namespace Autopot
         private string _vigemStatus = string.Empty;
         private readonly object _vigemLock = new();
 
-        private string SettingPathname => Path.Join(DllDirectory, "config", "settings.txt");
+        private string SettingPathname => get_plugin_config();
+
+        private string L(string key, string fallback) => this.PluginText.T(key, fallback);
+
+        private string F(string key, string fallback, params object[] args) => this.PluginText.F(key, fallback, args);
 
         public override void OnDisable()
         {

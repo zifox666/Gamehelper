@@ -113,8 +113,8 @@ namespace RunecraftHelper
         // The price lookup tries metaId first, then ddsArt (see TryGetRecipePrice).
         private Dictionary<string, (string MetaId, string DdsArt)> nameToArtId = new(StringComparer.Ordinal);
 
-        private string SettingPathname => Path.Join(this.DllDirectory, "config", "settings.txt");
-        private string PriceCachePathname => Path.Join(this.DllDirectory, "config", "prices.json");
+        private string SettingPathname => get_plugin_config();
+        private string PriceCachePathname => get_cache_file("prices.json");
 
         // Metadata substring identifying the persistent monolith device entity (used by the
         // Monolith reward window in RunecraftHelperCore.MonolithRewards.cs).

@@ -31,7 +31,7 @@ namespace RitualHelper
 
         public void Initialize(string pluginDirectory)
         {
-            this.texturesPath = Path.Combine(pluginDirectory, "Textures");
+            this.texturesPath = global::GameHelper.Plugin.UserStorage.GetCacheFile(pluginDirectory, "Textures");
             Directory.CreateDirectory(this.texturesPath);
 
             if (!this.downloadStarted)

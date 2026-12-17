@@ -79,7 +79,7 @@ namespace StashUtility
         private Item lastHoveredWaystone = null;
         private bool freezeHoveredWaystone = false;
 
-        private string SettingPathname => Path.Combine(DllDirectory, "config", "settings.txt");
+        private string SettingPathname => get_plugin_config();
 
         public override void OnDisable()
         {
@@ -3248,7 +3248,7 @@ namespace StashUtility
             
             try
             {
-                var dir = Path.Combine(DllDirectory, "config");
+                var dir = Path.GetDirectoryName(get_plugin_config())!;
                 Directory.CreateDirectory(dir);
                 var filepath = Path.Combine(dir, "ui_tree_dump.txt");
                 File.WriteAllText(filepath, sb.ToString());
@@ -3306,7 +3306,7 @@ namespace StashUtility
             if (item == null) return;
             try
             {
-                var dir = Path.Combine(DllDirectory, "config");
+                var dir = Path.GetDirectoryName(get_plugin_config())!;
                 Directory.CreateDirectory(dir);
                 var dumpPath = Path.Combine(dir, "waystone_memory_dump.txt");
                 if (!hasClearedDumpFile)

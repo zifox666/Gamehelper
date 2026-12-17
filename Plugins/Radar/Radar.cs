@@ -112,13 +112,13 @@ namespace Radar
         private long nextTrackedScanTime;
         private Task? pendingTrackedScanTask;
 
-        private string SettingPathname => Path.Join(this.DllDirectory, "config", "settings.txt");
+        private string SettingPathname => get_plugin_config();
 
-        private string ImportantTgtPathName => Path.Join(this.DllDirectory, "important_tgt_files.txt");
+        private string ImportantTgtPathName => get_plugin_config("important_tgt_files.txt");
 
-        private string BossArenaTgtPathName => Path.Join(this.DllDirectory, "boss_arena_tgt_files.txt");
+        private string BossArenaTgtPathName => get_plugin_config("boss_arena_tgt_files.txt");
 
-        private string StairsTgtPathName => Path.Join(this.DllDirectory, "stairs_tgt_files.txt");
+        private string StairsTgtPathName => get_plugin_config("stairs_tgt_files.txt");
 
         /// <inheritdoc/>
         public override void DrawSettings()

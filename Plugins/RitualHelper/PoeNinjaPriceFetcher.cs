@@ -147,7 +147,7 @@ namespace RitualHelper
         public static void Initialize(string pluginDirectory)
         {
             pluginDir = pluginDirectory;
-            cacheFilePath = Path.Combine(pluginDirectory, "price_cache.json");
+            cacheFilePath = global::GameHelper.Plugin.UserStorage.GetCacheFile(pluginDirectory, "price_cache.json");
 
             if (TryLoadCacheFromDisk())
             {
@@ -175,7 +175,7 @@ namespace RitualHelper
             if (isFetching) return;
             if (!ignoreCooldown && DateTime.UtcNow - lastFetchTime < TimeSpan.FromSeconds(30)) return;
             pluginDir = pluginDirectory;
-            cacheFilePath = Path.Combine(pluginDirectory, "price_cache.json");
+            cacheFilePath = global::GameHelper.Plugin.UserStorage.GetCacheFile(pluginDirectory, "price_cache.json");
             StartFetch();
         }
 

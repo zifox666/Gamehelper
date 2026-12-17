@@ -18,17 +18,19 @@ namespace GameHelper.Settings
     /// </summary>
     public class State
     {
+        private static readonly string ConfigDirectory = Plugin.UserStorage.Initialize(System.Environment.CurrentDirectory);
+
         /// <summary>
         ///     Core Setting File Information.
         /// </summary>
         [JsonIgnore]
-        public static readonly FileInfo CoreSettingFile = new("configs/core_settings.json");
+        public static readonly FileInfo CoreSettingFile = new(Path.Combine(ConfigDirectory, "core_settings.json"));
 
         /// <summary>
         ///     Plugins metadata File information.
         /// </summary>
         [JsonIgnore]
-        public static readonly FileInfo PluginsMetadataFile = new("configs/plugins.json");
+        public static readonly FileInfo PluginsMetadataFile = new(Path.Combine(ConfigDirectory, "plugins.json"));
 
         /// <summary>
         ///     Folder containing all the plugins.
@@ -77,7 +79,7 @@ namespace GameHelper.Settings
         /// <summary>
         ///     Gets the language used by the main overlay UI.
         /// </summary>
-        public OverlayLanguage UiLanguage = OverlayLanguage.English;
+        public OverlayLanguage UiLanguage = OverlayLanguage.ChineseSimplified;
 
         /// <summary>
         ///     Gets or sets a value indicating whether the overlay is running or not.

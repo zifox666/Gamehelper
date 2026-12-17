@@ -30,7 +30,11 @@ namespace Hiveblood
         private bool hasLastInventoryOverlayPosition;
         private bool positionDummySeeded;
 
-        private string SettingsPath => Path.Join(this.DllDirectory, "config", "settings.txt");
+        private string SettingsPath => get_plugin_config();
+
+        private string L(string key, string fallback) => this.PluginText.T(key, fallback);
+
+        private string F(string key, string fallback, params object[] args) => this.PluginText.F(key, fallback, args);
 
         public override void OnEnable(bool isGameOpened)
         {

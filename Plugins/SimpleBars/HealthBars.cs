@@ -36,7 +36,7 @@ namespace SimpleBars
         private float graduationsThickness = 0f;
         private Vector2 fontSize = Vector2.Zero;
 
-        private string SettingPathname => Path.Join(this.DllDirectory, "config", "settings.txt");
+        private string SettingPathname => get_plugin_config();
 
         private string TexturesPath => Path.Join(this.DllDirectory, "Textures");
 

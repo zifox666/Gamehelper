@@ -26,7 +26,7 @@ namespace WorldDrawing
     /// </summary>
     public sealed class WorldDrawingCore : PCore<WorldDrawingSettings>
     {
-        private string SettingPathname => Path.Join(this.DllDirectory, "config", "settings.txt");
+        private string SettingPathname => get_plugin_config();
         private ActiveCoroutine onAreaChangeCoroutine;
 
         /// <inheritdoc/>

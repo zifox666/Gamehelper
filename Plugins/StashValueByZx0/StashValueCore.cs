@@ -34,7 +34,7 @@ namespace StashValue
         private readonly Dictionary<VisibleStashSlots.Slot, string> priceLabels = new(ReferenceEqualityComparer.Instance);
         private DateTime pricedAt;
 
-        private string SettingPathname => Path.Join(this.DllDirectory, "config", "settings.txt");
+        private string SettingPathname => get_plugin_config();
 
         private string L(string key, string fallback) => this.PluginText.T(key, fallback);
 
