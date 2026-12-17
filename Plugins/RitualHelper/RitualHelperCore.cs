@@ -30,6 +30,7 @@ namespace RitualHelper
 
         // Item entity pointer on a reward tile (same value as LootValue).
         private const int UiElementItemAddressOffset = 0x4E0;
+        private const int MaxRewardGridChildren = 64;
 
         // Signature strings that only render while the ritual tribute shop is open.
         private static readonly string[] RitualSignatureTexts =
@@ -665,7 +666,7 @@ namespace RitualHelper
                 if (this.readUiOffsetMethod!.Invoke(this.handleObj, new object[] { gridAddr }) is not UiElementBaseOffset off ||
                     !UiElementBaseFuncs.IsVisibleChecker(off.Flags) ||
                     this.readStdVectorMethod!.Invoke(this.handleObj, new object[] { off.ChildrensPtr }) is not IntPtr[] tiles ||
-                    tiles.Length is < 1 or > 16)
+                    tiles.Length is < 1 or > MaxRewardGridChildren)
                 {
                     return false;
                 }
@@ -779,7 +780,7 @@ namespace RitualHelper
                 if (this.readUiOffsetMethod.Invoke(this.handleObj, new object[] { c }) is not UiElementBaseOffset coff ||
                     !UiElementBaseFuncs.IsVisibleChecker(coff.Flags) ||
                     this.readStdVectorMethod.Invoke(this.handleObj, new object[] { coff.ChildrensPtr }) is not IntPtr[] tiles ||
-                    tiles.Length is < 1 or > 16)
+                    tiles.Length is < 1 or > MaxRewardGridChildren)
                 {
                     continue;
                 }
