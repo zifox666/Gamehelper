@@ -98,10 +98,19 @@ namespace Atlas
         // (connections 0x5A8 -> 0x590 and the candidate table 0x590 -> 0x578), so carrying the rest of
         // the panel's fields by the same delta rests on measured evidence rather than a guess -- but
         // these four only populate in ritual line mode and have NOT been observed live yet.
-        private const int PanelLineModeOffset = 0x67F;      // 1.0: +0x58; 2026-12-15: +0x8 (follows the measured panel shift, unverified)      // u8 bool: ritual line mode (page mode 6) active
-        private const int PanelLineIdOffset = 0x688;        // 1.0: 0x628 -> 0x680; 2026-12-15: +0x8 (unverified).        // u32 line id/seed word (TinyMT input word 0). 2026-11-07 patch: 0x624 -> 0x628 -- live value 0xB9206B28 == lineId in the 0.5.5 roll log
-        private const int PanelPendingVecOffset = 0x690;    // 1.0; 2026-12-15: +0x8 (unverified)    // std::vector<(i32,i32)> candidate grids
-        private const int PanelCommittedVecOffset = 0x6A8;  // 1.0; 2026-12-15: +0x8 (unverified)  // std::vector<(i32,i32)> committed line grids
+        // Ritual-line offsets: calibrated at runtime by RitualPanelLayout (Calibrate runs on the panel
+        // every frame before line mode is read). 0x5E0 is the 2026-12-17 live candidate-table offset.
+        private static readonly RitualPlanner.RitualPanelLayout RitualLayout =
+            new RitualPlanner.RitualPanelLayout(ReadRitualLayoutBytes, 0x5E0);
+        private static bool ReadRitualLayoutBytes(IntPtr address, byte[] buffer)
+        {
+            EnsureProcessHandle();
+            return ProcessMemoryUtilities.Managed.NativeWrapper.ReadProcessMemoryArray(Handle, address, buffer);
+        }
+private static int PanelLineModeOffset => RitualLayout.LineMode;         // u8 bool: ritual line mode (page mode 6) active
+        private static int PanelLineIdOffset => RitualLayout.LineId;             // u32 line id / TinyMT seed word 0
+        private static int PanelPendingVecOffset => RitualLayout.PendingVec;     // std::vector<(i32,i32)> candidate grids
+        private static int PanelCommittedVecOffset => RitualLayout.CommittedVec; // std::vector<(i32,i32)> committed line grids
         // Precomputed next-candidate table (AtlasPanel_ritualLineNextCandidates does a binary search
         // here): std::vector begin@+0x590 / end@+0x598, entry stride 0x44 = 17 int32:
         //   [0]=nodeX [1]=nodeY, then 5 candidates × (x,y,extra) = ints [2..16]. Sorted by x<<16|y.
@@ -109,8 +118,8 @@ namespace Atlas
         // sorted lexicographically by (x,y). See obsidian poe2/Ritual.md.
         // 0.5.5: 0x590/0x598 -> 0x578/0x580. Identified by content: real entries in this vector sit
         // 17 int32 (0x44) apart, which is what distinguishes it from the edge vector now at 0x590.
-        private const int PanelCandTableBeginOffset = 0x5D8; // 1.0: 0x578 -> 0x5D0; 2026-12-15: +0x8 (live: 771 entries x 0x44)
-        private const int PanelCandTableEndOffset = 0x5E0;
+        private static int PanelCandTableBeginOffset => RitualLayout.CandTableBegin; // live 2026-12-17: 0x5E0 (564 entries x 0x44, edge vector at +0x18)
+        private static int PanelCandTableEndOffset => RitualLayout.CandTableEnd;
         private const int CandTableEntryStride = 0x44;   // bytes; 17 int32
         private const int CandTableMaxCandidates = 5;
         // Node widget +0x300 → per-map dat-row ptr; row +0x7C = special-map category id
@@ -323,6 +332,9 @@ namespace Atlas
             // Migrate out-of-range ship icon sizes (old default was 28, slider is now 32..96).
             if (Settings.ShipIconSize is < 32f or > 96f)
                 Settings.ShipIconSize = 64f;
+
+            // Tiered reward rows rank as "<name> x2"/"x5": seed their weights from the single one.
+            RitualPlanner.RitualRewardTiers.SeedWeights(Settings.RitualRewardWeights);
 
             LoadMapGroups();
             LoadBiomeMap();
@@ -1161,6 +1173,7 @@ namespace Atlas
             // drawn — so reading per-node data this frame would be wasted work. Skip the read + draw.
             bool allStatesHidden = Settings.HideCompletedMaps && Settings.HideNotAccessibleMaps && Settings.HideAvailableMaps;
             // Ritual line mode (page mode 6): gates the "Head of the King Rewards" planner window/overlay.
+            RitualLayout.Calibrate(atlasPanelAddr, connectionsOffset);
             bool ritualLineMode = Read<byte>(IntPtr.Add(atlasPanelAddr, PanelLineModeOffset)) != 0;
             bool wantPlanner = Settings.ShowRitualPlanner && ritualLineMode;
             // While drawing the ritual line the Hide toggles are ignored: they cull nodes BEFORE
@@ -3946,14 +3959,27 @@ namespace Atlas
         // when the named panel offsets were shifted. Both are probed and the read self-validates
         // (a wrong base yields either null or a span that is not a whole number of 0x28 entries),
         // so this keeps working whichever base is live.
-        private static readonly int[] RitualStatsBaseOffsets = { 0x308, 0x320 };
+        // 2026-12-17 live: 0x310 (stat vector n=184, 0x6686=20, 0x6685=1). The field follows the panel's
+        // per-patch shifts, so every 8-byte slot in a window around it is probed; the last one that
+        // worked is tried first.
+        private const int RitualStatsBaseDefault = 0x310;
+        private const int RitualStatsProbeStart = 0x2F0;
+        private const int RitualStatsProbeEnd = 0x340;
+        private static int ritualStatsBase = RitualStatsBaseDefault;
 
         private static Dictionary<int, int> ReadRitualStats(IntPtr panel)
         {
-            foreach (var baseOffset in RitualStatsBaseOffsets)
+            var got = ReadRitualStatsAt(panel, ritualStatsBase);
+            if (got.Count > 0) return got;
+            for (int baseOffset = RitualStatsProbeStart; baseOffset <= RitualStatsProbeEnd; baseOffset += 8)
             {
-                var got = ReadRitualStatsAt(panel, baseOffset);
-                if (got.Count > 0) return got;
+                if (baseOffset == ritualStatsBase) continue;
+                got = ReadRitualStatsAt(panel, baseOffset);
+                if (got.Count >= 8)   // a stray pointer chain can still end in a short 0x28-aligned span
+                {
+                    ritualStatsBase = baseOffset;
+                    return got;
+                }
             }
             return new Dictionary<int, int>();
         }

@@ -74,13 +74,16 @@
             public StdTuple2D<int> GridPosition;
             public List<StdTuple2D<int>> ConnectedGridPositions;
             public string InternalId;       // internal map id (e.g. "MapUniqueReactor_04"), locale-independent
-            public string MapName;          // normalized display name
+            public string MapName;          // normalized English name: the key for groups, search and routing
+            public string DisplayName;      // MapName in the UI language (drawn text only)
             public byte BiomeId;
             public AtlasNodeState State;
             public int BadgeCount;
             public List<string> RawContents;
             public List<string> ContentDisplay;    // merged, de-duped MAPPED content names (tokens + badges)
             public List<string> ContentDisplayAll; // same, but also includes raw hex for unmapped values (debug)
+            public List<string> ContentLabels;     // ContentDisplay in the UI language (drawn text only)
+            public List<string> ContentLabelsAll;  // ContentDisplayAll in the UI language
             public List<string> ContentIcons;
             public string Type;             // "normal" or "unique"
             public List<string> Tags;       // e.g. "lineage", "arbiter"
@@ -137,12 +140,12 @@
                 Settings.RitualRewardWeightsVersion = 3;
             }
 
-            // Preserve the configured reward preference when splitting out the verified two-orb label.
-            if (Settings.RitualRewardWeights.TryGetValue("Perfect Orbs of Augmentation", out var augmentationWeight))
-                Settings.RitualRewardWeights.TryAdd("Perfect Orbs of Augmentation x2", augmentationWeight);
+            // Tiered reward rows rank as "<name> x2"/"x5": seed their weights from the single one.
+            RitualPlanner.RitualRewardTiers.SeedWeights(Settings.RitualRewardWeights);
 
             LoadBiomeMap();
             LoadContentMap();
+            LoadTextTranslations();
         }
 
         public override void SaveSettings()
@@ -412,6 +415,7 @@
                 allCenters[nd.GridPosition] = nu.Position + nu.Size * 0.5f;
             }
 
+            RitualLayout.Calibrate(atlasUi.Address);
             bool ritualLineMode = Read<byte>(atlasUi.Address + PanelLineModeOffset) != 0;
             ritualHoverGrid = nodeCache.Where(node => node.State == AtlasNodeState.AccessibleNow)
                 .Select(node => (Node: node, Ui: atlasUi[node.Index]))
@@ -555,7 +559,8 @@
                     if (nodeUi == null)
                         continue;
 
-                    var textSize = ImGui.CalcTextSize(mapName);
+                    var label = string.IsNullOrWhiteSpace(nd.DisplayName) ? mapName : nd.DisplayName;
+                    var textSize = ImGui.CalcTextSize(label);
                     var nodeCenter = nodeUi.Position + nodeUi.Size * 0.5f;
                     Vector2 drawPosition = nodeCenter - textSize * 0.5f + Settings.AnchorNudge;
 
@@ -594,7 +599,7 @@
                                     labels = new List<(string Text, uint Color)>();
                                     routeLabels[edge] = labels;
                                 }
-                                labels.Add(($"{mapName} ({hops})", routeColor));
+                                labels.Add(($"{label} ({hops})", routeColor));
                             }
                         }
                         }
@@ -647,7 +652,7 @@
                     }
 
                     drawList.AddRectFilled(bgPos, bgPos + bgSize, ImGuiHelper.Color(backgroundColor), rounding);
-                    drawList.AddText(drawPosition, ImGuiHelper.Color(fontColor), mapName);
+                    drawList.AddText(drawPosition, ImGuiHelper.Color(fontColor), label);
 
                     if (Settings.ShowNodeIndex)
                     {
@@ -684,7 +689,7 @@
                     {
                         // Merged, de-duped content (tokens + badges) from core: one line each. Normally
                         // only mapped names; with Debug Content on, also show unmapped values as raw hex.
-                        var contentList = Settings.ShowContentDebug ? nd.ContentDisplayAll : nd.ContentDisplay;
+                        var contentList = Settings.ShowContentDebug ? nd.ContentLabelsAll : nd.ContentLabels;
                         if (contentList is { Count: > 0 })
                         {
                             if (Settings.ShowContentIcons)
@@ -782,6 +787,8 @@
                 if (string.IsNullOrWhiteSpace(mapName) && hasGraphIdentity)
                     mapName = $"Unknown Map [{map.Index}]";
 
+                var contentDisplay = map.GetContentDisplayNames(includeUnmapped: false).ToList();
+                var contentDisplayAll = map.GetContentDisplayNames(includeUnmapped: true).ToList();
                 nodeCache.Add(new NodeData
                 {
                     Index = map.Index,
@@ -790,12 +797,15 @@
                     ConnectedGridPositions = map.ConnectedGridPositions.ToList(),
                     InternalId = map.MapId,
                     MapName = mapName,
+                    DisplayName = LocalizeMapName(map.MapId, mapName),
                     BiomeId = map.BiomeId,
                     State = ToAtlasNodeState(map.State),
                     BadgeCount = map.BadgeCount,
                     RawContents = map.ContentNames.ToList(),
-                    ContentDisplay = map.GetContentDisplayNames(includeUnmapped: false).ToList(),
-                    ContentDisplayAll = map.GetContentDisplayNames(includeUnmapped: true).ToList(),
+                    ContentDisplay = contentDisplay,
+                    ContentDisplayAll = contentDisplayAll,
+                    ContentLabels = this.LocalizeContentList(contentDisplay),
+                    ContentLabelsAll = this.LocalizeContentList(contentDisplayAll),
                     ContentIcons = map.Badges.Concat<object>(map.Effects)
                         .Select(content => content switch
                         {
@@ -1425,6 +1435,8 @@
         private static bool MatchesSearch(NodeData node, string mapName, string searchTerm)
         {
             return mapName.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                   (node.DisplayName?.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                   (node.ContentLabels?.Exists(c => c.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)) ?? false) ||
                    HasAtlasContent(node, searchTerm);
         }
 

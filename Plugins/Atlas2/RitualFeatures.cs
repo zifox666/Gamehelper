@@ -30,17 +30,26 @@ namespace Atlas2
         // Ritual state lives on the atlas node-list container: line mode is page mode 6, line id
         // is TinyMT seed word 0, and the two vectors contain clicked-but-pending and committed
         // atlas grid coordinates respectively.
-        private const int PanelLineModeOffset = 0x677;
+        // Ritual-line offsets: calibrated at runtime by RitualPanelLayout (Calibrate runs on the panel
+        // every frame before line mode is read). 0x5E0 is the 2026-12-17 live candidate-table offset.
+        private static readonly RitualPlanner.RitualPanelLayout RitualLayout =
+            new RitualPlanner.RitualPanelLayout(ReadRitualLayoutBytes, 0x5E0);
+        private static bool ReadRitualLayoutBytes(IntPtr address, byte[] buffer)
+        {
+            EnsureProcessHandle();
+            return ProcessMemoryUtilities.Managed.NativeWrapper.ReadProcessMemoryArray(Handle, address, buffer);
+        }
+        private static int PanelLineModeOffset => RitualLayout.LineMode;
         // Current client: ritualLineToggleNode loads this into the reward-roll seed argument.
-        private const int PanelLineIdOffset = 0x680;
-        private const int PanelPendingVecOffset = 0x688;
-        private const int PanelCommittedVecOffset = 0x6A0;
+        private static int PanelLineIdOffset => RitualLayout.LineId;
+        private static int PanelPendingVecOffset => RitualLayout.PendingVec;
+        private static int PanelCommittedVecOffset => RitualLayout.CommittedVec;
 
         // The game binary-searches this precomputed candidate table. Each 0x44-byte entry is
         // 17 int32 values: node (x,y), followed by five (x,y,extra) candidate triples. candIdx is
         // the candidate's lexicographic rank after (0,0) sentinels and committed nodes are removed.
-        private const int PanelCandTableBeginOffset = 0x5D0;
-        private const int PanelCandTableEndOffset = 0x5D8;
+        private static int PanelCandTableBeginOffset => RitualLayout.CandTableBegin;
+        private static int PanelCandTableEndOffset => RitualLayout.CandTableEnd;
         private const int CandTableEntryStride = 0x44;
         private const int CandTableMaxCandidates = 5;
         private string RitualRollLogPathname => get_plugin_config("ritual_roll_log.jsonl");
@@ -349,14 +358,27 @@ namespace Atlas2
         // the line length (5 + map_ritual_rite_additional_maps, runtime stat id 0x6685).
         // The first hop is a UiElement field shifted from 0x320 to 0x308 in 0.5.5. Probe both
         // layouts and accept only a vector whose byte span is a whole number of 0x28 entries.
-        private static readonly int[] RitualStatsBaseOffsets = { 0x308, 0x320 };
+        // 2026-12-17 live: 0x310 (stat vector n=184, 0x6686=20, 0x6685=1). The field follows the panel's
+        // per-patch shifts, so every 8-byte slot in a window around it is probed; the last one that
+        // worked is tried first.
+        private const int RitualStatsBaseDefault = 0x310;
+        private const int RitualStatsProbeStart = 0x2F0;
+        private const int RitualStatsProbeEnd = 0x340;
+        private static int ritualStatsBase = RitualStatsBaseDefault;
 
         private static Dictionary<int, int> ReadRitualStats(IntPtr panel)
         {
-            foreach (var baseOffset in RitualStatsBaseOffsets)
+            var got = ReadRitualStatsAt(panel, ritualStatsBase);
+            if (got.Count > 0) return got;
+            for (int baseOffset = RitualStatsProbeStart; baseOffset <= RitualStatsProbeEnd; baseOffset += 8)
             {
-                var got = ReadRitualStatsAt(panel, baseOffset);
-                if (got.Count > 0) return got;
+                if (baseOffset == ritualStatsBase) continue;
+                got = ReadRitualStatsAt(panel, baseOffset);
+                if (got.Count >= 8)   // a stray pointer chain can still end in a short 0x28-aligned span
+                {
+                    ritualStatsBase = baseOffset;
+                    return got;
+                }
             }
 
             return new Dictionary<int, int>();
@@ -765,7 +787,7 @@ namespace Atlas2
         {
             foreach (var nd in nodeCache)
                 if (nd.GridPosition.Equals(g))
-                    return nd.Drawable ? nd.MapName : $"({g.X},{g.Y})";
+                    return nd.Drawable ? nd.DisplayName ?? nd.MapName : $"({g.X},{g.Y})";
             return $"({g.X},{g.Y})";
         }
 
@@ -889,7 +911,7 @@ namespace Atlas2
             var gridName = new Dictionary<StdTuple2D<int>, string>(nodeCache.Count);
             foreach (var nd in nodeCache)
             {
-                gridName[nd.GridPosition] = nd.Drawable ? nd.MapName : "???";
+                gridName[nd.GridPosition] = nd.Drawable ? nd.DisplayName ?? nd.MapName : "???";
                 if (nd.State == AtlasNodeState.CompletedBase
                     || string.Equals(nd.Type, "unique", StringComparison.OrdinalIgnoreCase)
                     || nd.Tags.Contains("tower", StringComparer.OrdinalIgnoreCase)

@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <Compile Include="..\Atlas\RewardPrices.cs" Link="RewardPrices.cs" />
+    <Compile Include="..\Atlas\RitualPanelLayout.cs" Link="RitualPanelLayout.cs" />
+    <Compile Include="..\Atlas\RitualRewardTiers.cs" Link="RitualRewardTiers.cs" />
     <ProjectReference Include="..\..\GameHelper\GameHelper.csproj">
       <Private>false</Private>
       <CopyLocalSatelliteAssemblies>false</CopyLocalSatelliteAssemblies>
@@ -37,13 +39,15 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Update="json\ritualmods.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="json\mapcontent.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Map / content name translations, shared with Atlas. -->
+    <None Include="..\Atlas\json\maps.json" Link="json\maps.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Atlas\json\mapcontent.json" Link="json\mapcontent.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="icons\*.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <Target Name="CopyFiles" AfterTargets="Build">
     <Copy SourceFiles="$(OutDir)$(TargetName)$(TargetExt);$(OutDir)$(TargetName).pdb;" DestinationFolder="..\..\GameHelper\$(OutDir)Plugins\$(ProjectName)" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="$(OutDir)json\biome.json;$(OutDir)json\content.json;$(OutDir)json\ritualmods.json" DestinationFolder="..\..\GameHelper\$(OutDir)Plugins\$(ProjectName)\json" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(OutDir)json\biome.json;$(OutDir)json\content.json;$(OutDir)json\ritualmods.json;$(OutDir)json\maps.json;$(OutDir)json\mapcontent.json" DestinationFolder="..\..\GameHelper\$(OutDir)Plugins\$(ProjectName)\json" SkipUnchangedFiles="true" />
     <ItemGroup><DeployIcons Include="$(OutDir)icons\*.png" /></ItemGroup>
     <Copy SourceFiles="@(DeployIcons)" DestinationFolder="..\..\GameHelper\$(OutDir)Plugins\$(ProjectName)\icons" SkipUnchangedFiles="true" Condition="'@(DeployIcons)' != ''" />
   </Target>
