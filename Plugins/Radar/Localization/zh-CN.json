@@ -107,5 +107,7 @@
   "settings.show_terrain_poi": "显示地形兴趣点（Terrain POI）",
   "settings.terrain_poi_color": "地形 POI 文本颜色",
   "window.large_map_culling": "大地图裁剪窗口",
-  "window.large_map_culling.help": "这是大地图图标的裁剪窗口。窗口外的大地图图标会自动隐藏。你可以自由更改此窗口的位置/大小。尺寸满意后，双击此窗口。之后可从设置菜单重新打开。"
+  "window.large_map_culling.help": "这是大地图图标的裁剪窗口。窗口外的大地图图标会自动隐藏。你可以自由更改此窗口的位置/大小。尺寸满意后，双击此窗口。之后可从设置菜单重新打开。",
+  "icons.supplies": "补给",
+  "icons.supplies.help": "显示补给箱及其路径，直到被打开。"
 }

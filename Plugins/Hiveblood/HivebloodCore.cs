@@ -74,67 +74,67 @@ namespace Hiveblood
         {
             ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.92f, 0.2f, 1f));
             ImGui.TextWrapped(
-                "Tracks Hiveblood: syncs from Genesis Tree (+ Breach popups). Visit the tree once to calibrate.");
+                this.L("hive.intro", "Tracks Hiveblood: syncs from Genesis Tree (+ Breach popups). Visit the tree once to calibrate."));
             ImGui.PopStyleColor();
 
             ImGui.Separator();
-            ImGui.Checkbox("Only when inventory is open", ref this.Settings.ShowOnlyWithInventory);
-            ImGui.Checkbox("Also show when inventory is closed", ref this.Settings.ShowAlways);
-            ImGui.SliderFloat("Font scale", ref this.Settings.OverlayFontScale, 0.75f, 1.6f, "%.2f");
+            ImGui.Checkbox(this.L("hive.inventory_only", "Only when inventory is open"), ref this.Settings.ShowOnlyWithInventory);
+            ImGui.Checkbox(this.L("hive.show_closed", "Also show when inventory is closed"), ref this.Settings.ShowAlways);
+            ImGui.SliderFloat(this.L("hive.font_scale", "Font scale"), ref this.Settings.OverlayFontScale, 0.75f, 1.6f, "%.2f");
 
             var anchorIndex = (int)this.Settings.OverlayAnchor;
             if (ImGui.Combo(
-                    "Position anchor",
+                    this.L("hive.position_anchor", "Position anchor"),
                     ref anchorIndex,
-                    "Inventory top-left\0" +
-                    "Inventory bottom (near gold)\0" +
-                    "Custom screen position\0"))
+                    this.L("hive.anchor.top_left", "Inventory top-left") + "\0" +
+                    this.L("hive.anchor.bottom", "Inventory bottom (near gold)") + "\0" +
+                    this.L("hive.anchor.custom", "Custom screen position") + "\0"))
             {
                 this.Settings.OverlayAnchor = (HivebloodOverlayAnchor)anchorIndex;
             }
 
             ImGui.DragFloat2(
-                "Offset from anchor (px)",
+                this.L("hive.anchor_offset", "Offset from anchor (px)"),
                 ref this.Settings.OverlayOffset,
                 1f,
                 -400f,
                 400f,
                 "%.0f");
             ImGuiHelper.ToolTip(
-                "Bottom anchor: left edge of the inventory panel, just above the gold line. Drag X/Y to fine-tune.");
+                this.L("hive.anchor_offset_hint", "Bottom anchor: left edge of the inventory panel, just above the gold line. Drag X/Y to fine-tune."));
 
             ImGui.Checkbox(
-                "Show position dummy (drag, then disable)",
+                this.L("hive.position_dummy", "Show position dummy (drag, then disable)"),
                 ref this.Settings.ShowPositionDummy);
             ImGuiHelper.ToolTip(
-                "Shows a draggable preview in-game and saves a fixed screen position. Switches to custom screen position.");
+                this.L("hive.position_dummy_hint", "Shows a draggable preview in-game and saves a fixed screen position. Switches to custom screen position."));
 
             if (this.Settings.ShowPositionDummy ||
                 this.Settings.OverlayAnchor == HivebloodOverlayAnchor.CustomScreen)
             {
                 ImGui.DragFloat2(
-                    "Screen position (px)",
+                    this.L("hive.screen_position", "Screen position (px)"),
                     ref this.Settings.OverlayScreenPosition,
                     1f,
                     0f,
                     4000f,
                     "%.0f");
             }
-            ImGui.ColorEdit4("Text color", ref this.Settings.TextColor);
-            ImGui.Checkbox("Warn near cap (100,000)", ref this.Settings.WarnNearCap);
-            ImGui.SliderInt("Warn from amount", ref this.Settings.WarnThreshold, 80_000, 100_000);
+            ImGui.ColorEdit4(this.L("hive.text_color", "Text color"), ref this.Settings.TextColor);
+            ImGui.Checkbox(this.L("hive.warn_cap", "Warn near cap (100,000)"), ref this.Settings.WarnNearCap);
+            ImGui.SliderInt(this.L("hive.warn_amount", "Warn from amount"), ref this.Settings.WarnThreshold, 80_000, 100_000);
             ImGuiHelper.ToolTip(
-                "Above the threshold the overlay text turns orange-red and blinks. It is also shown while the inventory is closed (at the last in-inventory position).");
-            ImGui.Checkbox("Show gains since last tree sync", ref this.Settings.ShowSessionGains);
-            ImGui.Checkbox("Debug status line", ref this.Settings.DebugStatusLine);
-            ImGui.SliderInt("UI scan interval (ms)", ref this.Settings.ScanIntervalMs, 150, 1000);
+                this.L("hive.warn_hint", "Above the threshold the overlay text turns orange-red and blinks. It is also shown while the inventory is closed (at the last in-inventory position)."));
+            ImGui.Checkbox(this.L("hive.show_gains", "Show gains since last tree sync"), ref this.Settings.ShowSessionGains);
+            ImGui.Checkbox(this.L("hive.debug_status", "Debug status line"), ref this.Settings.DebugStatusLine);
+            ImGui.SliderInt(this.L("hive.scan_interval", "UI scan interval (ms)"), ref this.Settings.ScanIntervalMs, 150, 1000);
             ImGuiHelper.ToolTip(
-                "How often the plugin reads the game UI tree. Lower values react faster but use more CPU (default 300).");
+                this.L("hive.scan_interval_hint", "How often the plugin reads the game UI tree. Lower values react faster but use more CPU (default 300)."));
 
             ImGui.Separator();
             this.DrawStatusBlock();
 
-            if (ImGui.Button("Reset tracker"))
+            if (ImGui.Button(this.L("hive.reset", "Reset tracker")))
             {
                 this.Settings.EstimatedAmount = 0;
                 this.Settings.HasSyncedOnce = false;
@@ -145,7 +145,7 @@ namespace Hiveblood
             }
 
             ImGui.SameLine();
-            if (ImGui.Button("Save now"))
+            if (ImGui.Button(this.L("hive.save", "Save now")))
             {
                 this.FlushPendingTrackerSave(force: true);
                 this.SaveSettings();
@@ -248,7 +248,7 @@ namespace Hiveblood
                     this.recentGainKeys.Clear();
                     changed = true;
                     treeSyncedThisFrame = true;
-                    this.lastStatus = $"Synced from Genesis Tree: {total:N0}";
+                    this.lastStatus = this.F("hive.status.synced", "Synced from Genesis Tree: {0:N0}", total);
                 }
             }
 
@@ -274,7 +274,7 @@ namespace Hiveblood
                 }
 
                 changed = true;
-                this.lastStatus = $"+{gain:N0} Hiveblood";
+                this.lastStatus = this.F("hive.status.gain", "+{0:N0} Hiveblood", gain);
             }
 
             if (changed)
@@ -404,7 +404,7 @@ namespace Hiveblood
                 ImDrawFlags.None,
                 1.5f);
 
-            var hint = "Drag to move. Disable dummy in settings when done.";
+            var hint = this.L("hive.drag_hint", "Drag to move. Disable dummy in settings when done.");
             var hintSize = ImGui.CalcTextSize(hint);
             var hintPos = new Vector2(pos.X, pos.Y - hintSize.Y - 6f);
             fg.AddText(hintPos + Vector2.One, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.9f)), hint);
@@ -453,14 +453,14 @@ namespace Hiveblood
             line2 = null;
             if (!this.Settings.HasSyncedOnce)
             {
-                line1 = "Hiveblood: visit Genesis Tree";
+                line1 = this.L("hive.overlay.visit_tree", "Hiveblood: visit Genesis Tree");
                 return;
             }
 
-            line1 = $"Hiveblood: {this.Settings.EstimatedAmount:N0}";
+            line1 = this.F("hive.overlay.amount", "Hiveblood: {0:N0}", this.Settings.EstimatedAmount);
             if (this.Settings.ShowSessionGains && this.Settings.SessionGainSinceSync > 0)
             {
-                line2 = $"(+{this.Settings.SessionGainSinceSync:N0} since tree)";
+                line2 = this.F("hive.overlay.since_tree", "(+{0:N0} since tree)", this.Settings.SessionGainSinceSync);
             }
         }
 
@@ -539,20 +539,20 @@ namespace Hiveblood
 
         private void DrawStatusBlock()
         {
-            ImGui.TextDisabled("Tracker");
+            ImGui.TextDisabled(this.L("hive.tracker", "Tracker"));
             ImGui.BulletText(this.Settings.HasSyncedOnce
-                ? $"Estimate: {this.Settings.EstimatedAmount:N0}"
-                : "Not calibrated yet");
+                ? this.F("hive.estimate", "Estimate: {0:N0}", this.Settings.EstimatedAmount)
+                : this.L("hive.not_calibrated", "Not calibrated yet"));
             if (this.Settings.LastTreeSyncUtc != DateTime.MinValue)
             {
                 ImGui.BulletText(
-                    $"Last tree sync: {this.Settings.LastTreeSyncUtc.ToLocalTime():g}");
+                    this.F("hive.last_sync", "Last tree sync: {0:g}", this.Settings.LastTreeSyncUtc.ToLocalTime()));
             }
 
             if (this.Settings.SessionGainSinceSync > 0)
             {
                 ImGui.BulletText(
-                    $"Gains since sync: +{this.Settings.SessionGainSinceSync:N0}");
+                    this.F("hive.gains_since_sync", "Gains since sync: +{0:N0}", this.Settings.SessionGainSinceSync));
             }
 
             if (!string.IsNullOrEmpty(this.lastStatus))

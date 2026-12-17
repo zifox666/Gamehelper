@@ -77,12 +77,12 @@ namespace Autopot
                 _vigemController = _vigemClient.CreateXbox360Controller();
                 _vigemController.Connect();
                 _vigemReady = true;
-                _vigemStatus = "Virtual controller connected";
+                _vigemStatus = this.L("autopot.vigem.connected", "Virtual controller connected");
             }
             catch (Exception ex)
             {
                 DisposeViGEm();
-                _vigemStatus = $"Failed: {ex.Message}";
+                _vigemStatus = this.F("autopot.vigem.failed", "Failed: {0}", ex.Message);
             }
         }
 
@@ -176,35 +176,35 @@ namespace Autopot
 
         private void DrawVitalsColumn()
         {
-            ImGui.SeparatorText("Current Vitals");
-            DrawVitalBar("Life", lastVitals.HpPercent, new Vector4(0.85f, 0.15f, 0.15f, 1f));
-            DrawVitalBar("Energy Shield", lastVitals.EsPercent, new Vector4(0.92f, 0.92f, 0.92f, 1f));
-            DrawVitalBar("Mana", lastVitals.MpPercent, new Vector4(0.2f, 0.45f, 0.95f, 1f));
+            ImGui.SeparatorText(this.L("autopot.current_vitals", "Current Vitals"));
+            DrawVitalBar(this.L("autopot.life", "Life"), lastVitals.HpPercent, new Vector4(0.85f, 0.15f, 0.15f, 1f));
+            DrawVitalBar(this.L("autopot.energy_shield", "Energy Shield"), lastVitals.EsPercent, new Vector4(0.92f, 0.92f, 0.92f, 1f));
+            DrawVitalBar(this.L("autopot.mana", "Mana"), lastVitals.MpPercent, new Vector4(0.2f, 0.45f, 0.95f, 1f));
 
             ImGui.Spacing();
-            ImGui.SeparatorText("Vitals Overlay");
-            ImGui.Checkbox("Show in game", ref Settings.ShowVitalsOverlay);
+            ImGui.SeparatorText(this.L("autopot.vitals_overlay", "Vitals Overlay"));
+            ImGui.Checkbox(this.L("autopot.show_in_game", "Show in game"), ref Settings.ShowVitalsOverlay);
 
             ImGui.Spacing();
-            ImGui.SeparatorText("Input Device");
+            ImGui.SeparatorText(this.L("autopot.input_device", "Input Device"));
             DrawDeviceStatus();
 
             ImGui.Spacing();
-            ImGui.SeparatorText("Bound Keys");
-            ImGui.Text($"Key 1: {Settings.Key1}");
-            ImGui.Text($"Key 2: {Settings.Key2}");
+            ImGui.SeparatorText(this.L("autopot.bound_keys", "Bound Keys"));
+            ImGui.Text(this.F("autopot.key1_value", "Key 1: {0}", Settings.Key1));
+            ImGui.Text(this.F("autopot.key2_value", "Key 2: {0}", Settings.Key2));
         }
 
         private void DrawConfigurationColumn()
         {
-            ImGui.SeparatorText("Configuration");
-            ImGui.Checkbox("Enable AutoPot", ref Settings.EnableAutoPot);
+            ImGui.SeparatorText(this.L("autopot.configuration", "Configuration"));
+            ImGui.Checkbox(this.L("autopot.enable", "Enable AutoPot"), ref Settings.EnableAutoPot);
             ImGui.SameLine();
             var statusColor = Settings.EnableAutoPot && serviceStatus == "Running"
                 ? new Vector4(0.3f, 1f, 0.3f, 1f)
                 : new Vector4(0.7f, 0.7f, 0.7f, 1f);
             ImGui.TextColored(statusColor,
-                $"Service Status: {LocalizeServiceStatus(serviceStatus)}");
+                this.F("autopot.service_status", "Service Status: {0}", this.LocalizeServiceStatus(serviceStatus)));
             if (!string.IsNullOrEmpty(statusDetail))
                 ImGuiHelper.ToolTip(LocalizeReason(statusDetail));
 
@@ -215,57 +215,57 @@ namespace Autopot
             DrawThresholdSliders();
 
             ImGui.Spacing();
-            ImGui.SeparatorText("Safety (Auto-Logout)");
+            ImGui.SeparatorText(this.L("autopot.safety", "Safety (Auto-Logout)"));
             ImGui.TextDisabled(
-                "Returns to character select via connection drop.");
+                this.L("autopot.safety_hint", "Returns to character select via connection drop."));
             DrawSafetyLogoutRow(ref Settings.HpDisconnectEnabled, ref Settings.HpDisconnectPercent, "##hpdc", "HP");
             DrawSafetyLogoutRow(ref Settings.EsDisconnectEnabled, ref Settings.EsDisconnectPercent, "##esdc", "ES");
             DrawSafetyLogoutRow(ref Settings.MpDisconnectEnabled, ref Settings.MpDisconnectPercent, "##mpdc", "MP");
             ImGui.SetNextItemWidth(220);
             ImGui.SliderInt(
-                "Cooldown after logout",
+                this.L("autopot.logout_cooldown", "Cooldown after logout"),
                 ref Settings.SafetyLogoutCooldownSeconds,
                 0,
                 600,
                 Settings.SafetyLogoutCooldownSeconds <= 0
-                    ? "Off"
-                    : $"{Settings.SafetyLogoutCooldownSeconds} s");
+                    ? this.L("autopot.off", "Off")
+                    : this.F("autopot.seconds", "{0} s", Settings.SafetyLogoutCooldownSeconds));
             ImGuiHelper.ToolTip(
-                "Prevents instant re-logout after reconnecting with low life/mana. 0 disables the timer.");
+                this.L("autopot.logout_cooldown_hint", "Prevents instant re-logout after reconnecting with low life/mana. 0 disables the timer."));
             ImGui.Checkbox(
-                "Re-arm only after vitals recover",
+                this.L("autopot.rearm_recovery", "Re-arm only after vitals recover"),
                 ref Settings.SafetyLogoutRequireRecovery);
             ImGuiHelper.ToolTip(
-                "After a logout, auto-logout stays disabled until each enabled vital is above its threshold again.");
+                this.L("autopot.rearm_recovery_hint", "After a logout, auto-logout stays disabled until each enabled vital is above its threshold again."));
 
             ImGui.Spacing();
-            ImGui.SeparatorText("Hotkeys");
-            DrawHotkeyRow("key1", "Key 1 (Life/Hybrid)",
+            ImGui.SeparatorText(this.L("autopot.hotkeys", "Hotkeys"));
+            DrawHotkeyRow("key1", this.L("autopot.key1", "Key 1 (Life/Hybrid)"),
                 ref Settings.Key1Enabled, ref Settings.Key1);
-            DrawHotkeyRow("key2", "Key 2 (Mana/Utility)",
+            DrawHotkeyRow("key2", this.L("autopot.key2", "Key 2 (Mana/Utility)"),
                 ref Settings.Key2Enabled, ref Settings.Key2);
 
             ImGui.Spacing();
-            ImGui.SeparatorText("Input Delays");
+            ImGui.SeparatorText(this.L("autopot.input_delays", "Input Delays"));
             ImGui.SetNextItemWidth(220);
-            ImGui.SliderInt("Key1 Delay", ref Settings.Key1DelayMs, 100, 10000,
+            ImGui.SliderInt(this.L("autopot.key1_delay", "Key1 Delay"), ref Settings.Key1DelayMs, 100, 10000,
                 $"{Settings.Key1DelayMs} ms");
             ImGui.SetNextItemWidth(220);
-            ImGui.SliderInt("Key2 Delay", ref Settings.Key2DelayMs, 100, 10000,
+            ImGui.SliderInt(this.L("autopot.key2_delay", "Key2 Delay"), ref Settings.Key2DelayMs, 100, 10000,
                 $"{Settings.Key2DelayMs} ms");
 
             ImGui.Spacing();
-            ImGui.Checkbox("Run in hideout", ref Settings.RunInHideout);
+            ImGui.Checkbox(this.L("autopot.run_hideout", "Run in hideout"), ref Settings.RunInHideout);
         }
 
         private void DrawLogicModeCombo()
         {
-            if (ImGui.BeginCombo("Logic Mode", LogicModeLabels.Display(Settings.LogicMode)))
+            if (ImGui.BeginCombo(this.L("autopot.logic_mode", "Logic Mode"), this.LogicModeLabel(Settings.LogicMode)))
             {
                 foreach (var mode in LogicModeLabels.All)
                 {
                     bool selected = Settings.LogicMode == mode;
-                    if (ImGui.Selectable(LogicModeLabels.Display(mode), selected))
+                    if (ImGui.Selectable(this.LogicModeLabel(mode), selected))
                         Settings.LogicMode = mode;
                     if (selected)
                         ImGui.SetItemDefaultFocus();
@@ -302,7 +302,7 @@ namespace Autopot
             }
         }
 
-        private static void DrawSafetyLogoutRow(
+        private void DrawSafetyLogoutRow(
             ref bool enabled,
             ref int thresholdPercent,
             string sliderId,
@@ -310,13 +310,13 @@ namespace Autopot
         {
             ImGui.Checkbox($"##en{sliderId}", ref enabled);
             ImGui.SameLine();
-            ImGui.Text("Logout at");
+            ImGui.Text(this.L("autopot.logout_at", "Logout at"));
             ImGui.SameLine();
             ImGui.SetNextItemWidth(180);
             ImGui.SliderInt(sliderId, ref thresholdPercent, 1, 99, $"%d%% {vitalLabel}");
         }
 
-        private static void DrawHotkeyRow(string id, string label, ref bool enabled, ref VK key)
+        private void DrawHotkeyRow(string id, string label, ref bool enabled, ref VK key)
         {
             ImGui.Checkbox($"##en{id}", ref enabled);
             ImGui.SameLine();
@@ -331,33 +331,31 @@ namespace Autopot
         {
             bool vigem = InputDeviceStatus.IsViGEmBusInstalled();
             if (vigem)
-                ImGui.TextColored(new Vector4(0.3f, 1f, 0.3f, 1f), "ViGEmBus: Installed");
+                ImGui.TextColored(new Vector4(0.3f, 1f, 0.3f, 1f), this.L("autopot.vigem.installed", "ViGEmBus: Installed"));
             else
             {
-                ImGui.TextColored(new Vector4(1f, 0.35f, 0.35f, 1f), "ViGEmBus: Not installed");
+                ImGui.TextColored(new Vector4(1f, 0.35f, 0.35f, 1f), this.L("autopot.vigem.not_installed", "ViGEmBus: Not installed"));
                 ImGui.SameLine();
-                if (ImGui.SmallButton("[Download]"))
+                if (ImGui.SmallButton(this.L("autopot.download", "[Download]")))
                     System.Diagnostics.Process.Start(new ProcessStartInfo(InputDeviceStatus.ViGEmDownloadLink) { UseShellExecute = true });
             }
 
             if (InputDeviceStatus.IsControllerConnected())
-                ImGui.TextColored(new Vector4(0.3f, 1f, 0.3f, 1f), "Controller: Detected");
+                ImGui.TextColored(new Vector4(0.3f, 1f, 0.3f, 1f), this.L("autopot.controller.detected", "Controller: Detected"));
             else
-                ImGui.TextColored(new Vector4(0.6f, 0.6f, 0.6f, 1f), "Controller: Not detected");
+                ImGui.TextColored(new Vector4(0.6f, 0.6f, 0.6f, 1f), this.L("autopot.controller.not_detected", "Controller: Not detected"));
 
             ImGui.Spacing();
             if (Core.GHSettings.EnableControllerMode)
-                ImGui.TextColored(new Vector4(1f, 0.75f, 0.2f, 1f), "PoE2 UI: Controller mode");
+                ImGui.TextColored(new Vector4(1f, 0.75f, 0.2f, 1f), this.L("autopot.ui.controller", "PoE2 UI: Controller mode"));
             else
-                ImGui.TextColored(new Vector4(0.6f, 0.6f, 0.6f, 1f), "PoE2 UI: Keyboard mode");
-            ImGuiHelper.ToolTip("In controller mode PoE2 ignores keyboard events — enable Controller bypass below.");
+                ImGui.TextColored(new Vector4(0.6f, 0.6f, 0.6f, 1f), this.L("autopot.ui.keyboard", "PoE2 UI: Keyboard mode"));
+            ImGuiHelper.ToolTip(this.L("autopot.ui.mode_hint", "In controller mode PoE2 ignores keyboard events — enable Controller bypass below."));
 
             ImGui.Spacing();
-            ImGui.Checkbox("Controller bypass (ViGEmBus)", ref Settings.BypassControllerMode);
+            ImGui.Checkbox(this.L("autopot.controller_bypass", "Controller bypass (ViGEmBus)"), ref Settings.BypassControllerMode);
             ImGuiHelper.ToolTip(
-                "Creates a virtual Xbox 360 controller via ViGEmBus and injects button presses\n" +
-                "instead of keyboard events. Required when PoE2 is in controller mode.\n" +
-                "ViGEmBus driver must be installed.");
+                this.L("autopot.controller_bypass_hint", "Creates a virtual Xbox 360 controller via ViGEmBus and injects button presses\ninstead of keyboard events. Required when PoE2 is in controller mode.\nViGEmBus driver must be installed."));
 
             if (Settings.BypassControllerMode)
             {
@@ -366,12 +364,12 @@ namespace Autopot
                     ImGui.TextColored(new Vector4(0.3f, 1f, 0.3f, 1f), $"ViGEm: {_vigemStatus}");
                 else
                     ImGui.TextColored(new Vector4(1f, 0.4f, 0.4f, 1f),
-                        $"ViGEm: {(_vigemStatus.Length > 0 ? _vigemStatus : "Initializing...")}");
+                        $"ViGEm: {(_vigemStatus.Length > 0 ? _vigemStatus : this.L("autopot.initializing", "Initializing..."))}");
 
                 ImGui.Spacing();
-                ImGui.TextDisabled("HP flask / Key1 button:");
+                ImGui.TextDisabled(this.L("autopot.hp_button", "HP flask / Key1 button:"));
                 DrawXboxButtonCombo("##ctrlbtn1", ref Settings.ControllerKey1Button);
-                ImGui.TextDisabled("MP flask / Key2 button:");
+                ImGui.TextDisabled(this.L("autopot.mp_button", "MP flask / Key2 button:"));
                 DrawXboxButtonCombo("##ctrlbtn2", ref Settings.ControllerKey2Button);
             }
         }
@@ -423,16 +421,16 @@ namespace Autopot
         {
             ImGui.SetNextWindowBgAlpha(0.55f);
             ImGui.SetNextWindowSize(new Vector2(220, 0), ImGuiCond.FirstUseEver);
-            if (!ImGui.Begin($"AutoPot Vitals###AutopotVitals",
+            if (!ImGui.Begin(this.PluginText.Title("autopot.overlay_title", "AutoPot Vitals", "AutopotVitals"),
                     ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.AlwaysAutoResize))
             {
                 ImGui.End();
                 return;
             }
 
-            DrawVitalBar("Life", lastVitals.HpPercent, new Vector4(0.85f, 0.15f, 0.15f, 1f));
+            DrawVitalBar(this.L("autopot.life", "Life"), lastVitals.HpPercent, new Vector4(0.85f, 0.15f, 0.15f, 1f));
             DrawVitalBar("ES", lastVitals.EsPercent, new Vector4(0.92f, 0.92f, 0.92f, 1f));
-            DrawVitalBar("Mana", lastVitals.MpPercent, new Vector4(0.2f, 0.45f, 0.95f, 1f));
+            DrawVitalBar(this.L("autopot.mana", "Mana"), lastVitals.MpPercent, new Vector4(0.2f, 0.45f, 0.95f, 1f));
             ImGui.End();
         }
 
@@ -700,29 +698,41 @@ namespace Autopot
             return true;
         }
 
-        private static string LocalizeServiceStatus(string status) => status switch
+        private string LogicModeLabel(LogicMode mode) => mode switch
         {
-            "Running" => "Running",
-            "Stopped" => "Stopped",
+            LogicMode.ManaAndLife => this.L("autopot.logic.mana_life", "Mana + Life"),
+            LogicMode.LifeOnly => this.L("autopot.logic.life", "Life Only"),
+            LogicMode.EnergyShield => this.L("autopot.logic.es", "Energy Shield (CI/LL)"),
+            LogicMode.HybridLifeEs => this.L("autopot.logic.hybrid", "Hybrid (Life & ES)"),
+            LogicMode.ManaOnly => this.L("autopot.logic.mana", "Mana"),
+            LogicMode.ManaAndEs => this.L("autopot.logic.mana_es", "Mana + ES"),
+            LogicMode.LifeEsMana => this.L("autopot.logic.all", "Life + ES + Mana"),
+            _ => mode.ToString(),
+        };
+
+        private string LocalizeServiceStatus(string status) => status switch
+        {
+            "Running" => this.L("autopot.status.running", "Running"),
+            "Stopped" => this.L("autopot.status.stopped", "Stopped"),
             _ => status,
         };
 
-        private static string LocalizeReason(string reason)
+        private string LocalizeReason(string reason)
         {
             if (string.IsNullOrEmpty(reason))
                 return reason;
 
             return reason switch
             {
-                "Enable AutoPot to start monitoring." => "Enable AutoPot to start monitoring.",
-                "Monitoring vitals and pressing configured keys." => "Monitoring vitals and pressing configured keys.",
-                "Game window is not in the foreground." => "Game window is not in the foreground.",
-                "Player is in town." => "Player is in town.",
-                "Cannot read player Life component." => "Cannot read player Life component.",
-                "Player is dead." => "Player is dead.",
-                "Player has grace period." => "Player has grace period.",
+                "Enable AutoPot to start monitoring." => this.L("autopot.reason.enable", "Enable AutoPot to start monitoring."),
+                "Monitoring vitals and pressing configured keys." => this.L("autopot.reason.monitoring", "Monitoring vitals and pressing configured keys."),
+                "Game window is not in the foreground." => this.L("autopot.reason.background", "Game window is not in the foreground."),
+                "Player is in town." => this.L("autopot.reason.town", "Player is in town."),
+                "Cannot read player Life component." => this.L("autopot.reason.life", "Cannot read player Life component."),
+                "Player is dead." => this.L("autopot.reason.dead", "Player is dead."),
+                "Player has grace period." => this.L("autopot.reason.grace", "Player has grace period."),
                 "Player is in hideout (enable 'Run in hideout' to allow)." =>
-                    "Player is in hideout (enable 'Run in hideout' to allow).",
+                    this.L("autopot.reason.hideout", "Player is in hideout (enable 'Run in hideout' to allow)."),
                 _ => reason,
             };
         }

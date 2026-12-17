@@ -48,4 +48,12 @@
     <Copy SourceFiles="@(DeployIcons)" DestinationFolder="..\..\GameHelper\$(OutDir)Plugins\$(ProjectName)\icons" SkipUnchangedFiles="true" Condition="'@(DeployIcons)' != ''" />
   </Target>
 
+  <Target Name="CopyAtlas2LocalizationFiles" AfterTargets="Build">
+    <ItemGroup>
+      <_Atlas2LocalizationFiles Include="$(MSBuildProjectDirectory)\..\Atlas\Localization\*.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_Atlas2LocalizationFiles)" DestinationFolder="$(OutDir)Localization" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_Atlas2LocalizationFiles)" DestinationFolder="$(MSBuildProjectDirectory)\..\..\GameHelper\$(OutDir)Plugins\$(ProjectName)\Localization" SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>
