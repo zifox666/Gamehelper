@@ -588,12 +588,10 @@ namespace LootTracker
             this.UpdateLiveInventory();
             this.MaybeAutoSaveSession();
 
-            // HUD bars hide when the game window isn't focused (alt-tabbed), and whenever the experience
-            // bar can't be resolved. The game hides the experience bar whenever a large panel covers the
-            // screen (Atlas / world-travel map, inventory, passive tree), so a failed FP resolve is
-            // itself a reliable, fork-independent "panel is open" signal — both bars hide in that case
-            // instead of falling back to a viewport position that would overlap the open panel.
-            if (Core.Process.Foreground && this.TryGetExperienceBarRect(out _, out _))
+            // HUD bars hide when the game window isn't focused (alt-tabbed). Experience-bar resolution
+            // is deliberately not a draw gate: controller and other UI layouts may use a different tree.
+            // DrawMapBar / DrawCompactBar already fall back to viewport anchoring when it is unavailable.
+            if (Core.Process.Foreground)
             {
                 if (this.onMapArea)
                 {

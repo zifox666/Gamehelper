@@ -47,7 +47,8 @@ namespace LootTracker
         //   precursor-tablets→PrecursorTablets
         private static readonly string[] ItemTypes =
         {
-            "UniqueJewels", "UniqueCharms", "UniqueTablets", "PrecursorTablets",
+            "UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks",
+            "UniqueCharms", "UniqueJewels", "UniqueSanctumRelics", "UniqueTablets", "PrecursorTablets",
         };
 
         private static readonly HttpClient http = CreateHttpClient();
@@ -92,6 +93,7 @@ namespace LootTracker
         // art-id → poe.ninja English display name. Lets the overlay show a readable English label for
         // items read off a non-English client (whose localized name the ImGui font may not render).
         private Dictionary<string, string> namesByArt = new(StringComparer.Ordinal);
+        private Dictionary<string, string> iconsByArt = new(StringComparer.Ordinal);
 
         public PriceSyncStatus Status { get; private set; } = PriceSyncStatus.Idle;
         public DateTime LastSyncUtc { get; private set; } = DateTime.MinValue;
@@ -144,6 +146,18 @@ namespace LootTracker
             }
         }
 
+        public bool TryGetIconUrlByArtId(string artId, out string iconUrl)
+        {
+            iconUrl = string.Empty;
+            if (string.IsNullOrEmpty(artId)) return false;
+            var key = Normalize(artId);
+            if (key.Length == 0) return false;
+            lock (this.gate)
+            {
+                return this.iconsByArt.TryGetValue(key, out iconUrl!);
+            }
+        }
+
         // Load a previously-saved snapshot. Returns true if the file existed AND its data is
         // within the TTL — caller skips a network refresh in that case. A return of false with
         // a populated Status (Ready) means stale data is loaded and usable while a refresh runs.
@@ -175,13 +189,16 @@ namespace LootTracker
                     this.namesByArt = dto.ArtNames != null
                         ? new Dictionary<string, string>(dto.ArtNames, StringComparer.Ordinal)
                         : new Dictionary<string, string>(StringComparer.Ordinal);
+                    this.iconsByArt = dto.ArtIcons != null
+                        ? new Dictionary<string, string>(dto.ArtIcons, StringComparer.Ordinal)
+                        : new Dictionary<string, string>(StringComparer.Ordinal);
                     this.DivineToExaltedRate = dto.DivineToExaltedRate;
                     this.LastSyncUtc = dto.LastSyncUtc;
                     this.Status = PriceSyncStatus.Ready;
                 }
 
                 var age = DateTime.UtcNow - this.LastSyncUtc;
-                return age <= TimeSpan.FromMinutes(Math.Max(1, ttlMinutes));
+                return age <= TimeSpan.FromMinutes(Math.Max(1, ttlMinutes)) && this.iconsByArt.Count > 0;
             }
             catch (Exception ex)
             {
@@ -212,6 +229,7 @@ namespace LootTracker
                 var aggregated = new Dictionary<string, double>(StringComparer.Ordinal);
                 var aggregatedArt = new Dictionary<string, double>(StringComparer.Ordinal);
                 var aggregatedArtNames = new Dictionary<string, string>(StringComparer.Ordinal);
+                var aggregatedArtIcons = new Dictionary<string, string>(StringComparer.Ordinal);
                 double divToEx = 0;
 
                 // The API expects the economyLeagues `name` verbatim ("Runes of Aldur"), NOT the web
@@ -254,6 +272,7 @@ namespace LootTracker
                         // so we can tell a shared-icon tier family from a per-tier-icon family AFTER
                         // seeing every item in this type (the grade suffix is only valid for the former).
                         var bareArtById = new Dictionary<string, string>(StringComparer.Ordinal);
+                        var iconById = new Dictionary<string, string>(StringComparer.Ordinal);
                         var gradeById = new Dictionary<string, int>(StringComparer.Ordinal);
                         var gradesPerArt = new Dictionary<string, HashSet<int>>(StringComparer.Ordinal);
                         // {ninjaId → art-id + level}. Leveled items (UncutGems / Thaumaturgic Flux)
@@ -271,8 +290,10 @@ namespace LootTracker
                                 if (!string.IsNullOrEmpty(name)) nameById[id!] = name!;
                                 // image filename (no extension) is the game's internal art id, e.g.
                                 // ".../CurrencyUpgradeToRare.png" → "CurrencyUpgradeToRare".
-                                var art = ExtractArtId(it["image"]?.Value<string>());
+                                var imageUrl = it["image"]?.Value<string>() ?? string.Empty;
+                                var art = ExtractArtId(imageUrl);
                                 if (string.IsNullOrEmpty(art)) continue;
+                                if (imageUrl.Length > 0) iconById[id!] = imageUrl;
                                 var grade = DetectCurrencyGrade(id!);
                                 bareArtById[id!] = art!;
                                 gradeById[id!] = grade;
@@ -313,6 +334,16 @@ namespace LootTracker
                                 {
                                     var lnk = Normalize(lvl);
                                     if (lnk.Length > 0) aggregatedArtNames[lnk] = nm;
+                                }
+                            }
+                            if (iconById.TryGetValue(kv.Key, out var iconUrl))
+                            {
+                                var ik = Normalize(artKey);
+                                if (ik.Length > 0) aggregatedArtIcons[ik] = iconUrl;
+                                if (levelKeyById.TryGetValue(kv.Key, out var lvl))
+                                {
+                                    var lik = Normalize(lvl);
+                                    if (lik.Length > 0) aggregatedArtIcons[lik] = iconUrl;
                                 }
                             }
                         }
@@ -391,10 +422,12 @@ namespace LootTracker
                                 if (nk.Length > 0 && (!aggregated.TryGetValue(nk, out var pn) || price > pn))
                                     aggregated[nk] = price;
 
-                                var art = ExtractArtId(ln["icon"]?.Value<string>());
+                                var iconUrl = ln["icon"]?.Value<string>() ?? string.Empty;
+                                var art = ExtractArtId(iconUrl);
                                 if (!string.IsNullOrEmpty(art))
                                 {
                                     var ak = Normalize(art);
+                                    if (ak.Length > 0 && iconUrl.Length > 0) aggregatedArtIcons[ak] = iconUrl;
                                     if (ak.Length > 0 && (!aggregatedArt.TryGetValue(ak, out var pa) || price > pa))
                                     {
                                         aggregatedArt[ak] = price;
@@ -409,6 +442,7 @@ namespace LootTracker
                                     if (!string.IsNullOrEmpty(variant))
                                     {
                                         var vk = Normalize(art + variant);
+                                        if (vk.Length > 0 && iconUrl.Length > 0) aggregatedArtIcons[vk] = iconUrl;
                                         if (vk.Length > 0 && (!aggregatedArt.TryGetValue(vk, out var pv) || price > pv))
                                         {
                                             aggregatedArt[vk] = price;
@@ -452,6 +486,7 @@ namespace LootTracker
                     this.pricesExalted = aggregated;
                     this.pricesByArt = aggregatedArt;
                     this.namesByArt = aggregatedArtNames;
+                    this.iconsByArt = aggregatedArtIcons;
                     this.DivineToExaltedRate = divToEx;
                     this.LastSyncUtc = DateTime.UtcNow;
                     this.Status = PriceSyncStatus.Ready;
@@ -468,6 +503,7 @@ namespace LootTracker
                     Prices = aggregated,
                     ArtPrices = aggregatedArt,
                     ArtNames = aggregatedArtNames,
+                    ArtIcons = aggregatedArtIcons,
                 };
                 Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
                 File.WriteAllText(filePath, JsonConvert.SerializeObject(dto, Formatting.Indented));
@@ -545,6 +581,7 @@ namespace LootTracker
             public Dictionary<string, double> Prices { get; set; } = new();
             public Dictionary<string, double> ArtPrices { get; set; } = new();
             public Dictionary<string, string> ArtNames { get; set; } = new();
+            public Dictionary<string, string> ArtIcons { get; set; } = new();
         }
     }
 }

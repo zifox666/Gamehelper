@@ -139,18 +139,26 @@ namespace LootTracker
                 return;
             }
 
-            if (!this.TryGetExperienceBarRect(out var xpPos, out var xpSize))
-            {
-                return;
-            }
-
             float s = this.UiScaleFactor();
 
             // Anchor the stack's bottom just above where the map strip sits (XP bar top − BarBottomOffset),
-            // clearing the strip's own ~1 text-line height. Same side/X as the bars.
+            // clearing the strip's own ~1 text-line height. Same side/X as the bars. Controller and
+            // other layouts whose XP bar cannot be resolved use the same viewport fallback as the bars.
             float stripClear = (ImGui.GetTextLineHeightWithSpacing() * s) + 14f;
-            float anchorX = this.Settings.BarOnRight ? xpPos.X + xpSize.X : xpPos.X;
-            float anchorY = xpPos.Y - this.Settings.BarBottomOffset - stripClear;
+            float anchorX, anchorY;
+            if (this.TryGetExperienceBarRect(out var xpPos, out var xpSize))
+            {
+                anchorX = this.Settings.BarOnRight ? xpPos.X + xpSize.X : xpPos.X;
+                anchorY = xpPos.Y - this.Settings.BarBottomOffset - stripClear;
+            }
+            else
+            {
+                var vp = ImGui.GetMainViewport();
+                const float margin = 8f;
+                anchorX = this.Settings.BarOnRight ? vp.Pos.X + vp.Size.X - margin : vp.Pos.X + margin;
+                anchorY = vp.Pos.Y + vp.Size.Y - this.Settings.BarBottomOffset - stripClear;
+            }
+
             var pivot = new Vector2(this.Settings.BarOnRight ? 1f : 0f, 1f);
 
             float maxAlpha = 0f;

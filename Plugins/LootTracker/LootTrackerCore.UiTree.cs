@@ -50,6 +50,8 @@ namespace LootTracker
         private const int UiNodeReadSize = 0x278;           // covers up to UnscaledSize + 8
 
         private IntPtr resolvedExpBar;
+        private IntPtr expBarRoot;
+        private bool expBarControllerMode;
         private DateTime nextExpBarResolveUtc = DateTime.MinValue;
 
         private struct UiNode
@@ -98,6 +100,16 @@ namespace LootTracker
         // tears the UI down and rebuilds it).
         private IntPtr GetExperienceBarAddress()
         {
+            var gameUi = Core.States.InGameStateObject?.GameUi?.Address ?? IntPtr.Zero;
+            bool controller = Core.GHSettings.EnableControllerMode;
+            if (gameUi != this.expBarRoot || controller != this.expBarControllerMode)
+            {
+                this.expBarRoot = gameUi;
+                this.expBarControllerMode = controller;
+                this.resolvedExpBar = IntPtr.Zero;
+                this.nextExpBarResolveUtc = DateTime.MinValue;
+            }
+
             if (this.resolvedExpBar != IntPtr.Zero)
             {
                 if (this.ReadPtr(this.resolvedExpBar + UiSelfOffset) == this.resolvedExpBar &&
@@ -117,7 +129,6 @@ namespace LootTracker
             }
 
             this.nextExpBarResolveUtc = now.AddMilliseconds(500);
-            var gameUi = Core.States.InGameStateObject?.GameUi?.Address ?? IntPtr.Zero;
             if (gameUi == IntPtr.Zero)
             {
                 return IntPtr.Zero;
