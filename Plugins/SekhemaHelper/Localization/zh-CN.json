@@ -1,4 +1,5 @@
 {
+  "plugin.description": "为塞凯玛试炼显示带权重的路线指引。",
   "sk.profile": "配置",
   "sk.active_profile": "当前配置",
   "sk.debug": "调试（显示权重）",

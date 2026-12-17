@@ -6,6 +6,8 @@ namespace SekhemaHelper
     using GameHelper.RemoteEnums;
     using GameHelper.RemoteObjects.Components;
     using GameHelper.Utils;
+    using GameHelper.RemoteObjects.UiElement;
+    using GameHelper.RemoteObjects.States.InGameStateObjects;
     using ImGuiNET;
     using Newtonsoft.Json;
     using System;
@@ -382,6 +384,87 @@ namespace SekhemaHelper
             ImGui.PopID();
         }
 
+        private readonly Queue<(IntPtr node, int[] path)> controllerSearch = new();
+        private int controllerNodesQueued;
+        private int[] controllerPanelPath;
+        private IntPtr controllerPanelAddress;
+        private IntPtr controllerRoot, controllerArea;
+        private long nextControllerSearch;
+
+        private UiElementBase GetControllerTrialPanel(ImportantUiElements ui)
+        {
+            var area = Core.States.InGameStateObject.CurrentAreaInstance.Address;
+            if (area != controllerArea || ui.Address != controllerRoot)
+            {
+                controllerArea = area;
+                controllerRoot = ui.Address;
+                controllerPanelPath = null;
+                controllerSearch.Clear();
+                nextControllerSearch = 0;
+            }
+            if (area == IntPtr.Zero || ui.Address == IntPtr.Zero)
+                return null;
+
+            if (controllerPanelPath != null)
+            {
+                var panel = ui.GetUiElementAtPath(controllerPanelPath);
+                if (panel != null && panel.Address == controllerPanelAddress && SekhemaReader.HasRoomLayers(Mem.Read<IntPtr>(panel.Address + UiParentOffset)))
+                    return panel;
+                controllerPanelPath = null;
+            }
+
+            long now = Environment.TickCount64;
+            if (controllerSearch.Count == 0)
+            {
+                if (now < nextControllerSearch)
+                    return null;
+                nextControllerSearch = now + 1000;
+                if (FloorReader.FindSanctumPlugin(area) == IntPtr.Zero)
+                    return null;
+                controllerSearch.Enqueue((ui.Address, Array.Empty<int>()));
+                controllerNodesQueued = 1;
+            }
+
+            // Spread discovery across frames. Re-resolve the path before accepting
+            // a result because the game may rebuild part of the tree mid-search.
+            for (int step = 0; step < 24 && controllerSearch.Count > 0; step++)
+            {
+                var (node, path) = controllerSearch.Dequeue();
+                if (!TryChildren(node, out var first, out var count))
+                    continue;
+                bool floorOwner = SekhemaReader.HasRoomLayers(node);
+                for (int i = 0; i < count && i < 512; i++)
+                {
+                    bool canEnqueue = path.Length < 6 && controllerNodesQueued < 2048;
+                    if (!floorOwner && !canEnqueue)
+                        break;
+                    var child = Mem.Read<IntPtr>(first + i * IntPtr.Size);
+                    if (child == IntPtr.Zero || (Mem.Read<uint>(child + UiElementFlagsOffset) & IsVisibleMask) == 0)
+                        continue;
+                    int[] childPath = new int[path.Length + 1];
+                    path.CopyTo(childPath, 0);
+                    childPath[^1] = i;
+                    if (floorOwner)
+                    {
+                        var panel = ui.GetUiElementAtPath(childPath);
+                        if (panel != null && panel.Address == child && panel.IsVisible && SekhemaReader.Read(panel).WidgetCount > 0)
+                        {
+                            controllerSearch.Clear();
+                            controllerPanelAddress = child;
+                            controllerPanelPath = childPath;
+                            return panel;
+                        }
+                    }
+                    if (canEnqueue)
+                    {
+                        controllerSearch.Enqueue((child, childPath));
+                        controllerNodesQueued++;
+                    }
+                }
+            }
+            return null;
+        }
+
         public override void DrawUI()
         {
             // Draw while the game OR GameHelper itself is foreground (so config/debug is visible too).
@@ -425,6 +508,8 @@ namespace SekhemaHelper
             var gameUi = Core.States.InGameStateObject.GameUi;
 
             var panel = gameUi?.SekhemasTrialMapPanel;
+            if (gameUi != null && Core.GHSettings.EnableControllerMode)
+                panel = this.GetControllerTrialPanel(gameUi) ?? panel;
             if (panel == null)
             {
                 DebugHud(drawList, "panel = null (not in Trial?)");

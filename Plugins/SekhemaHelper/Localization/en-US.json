@@ -1,4 +1,5 @@
 {
+  "plugin.description": "Displays weighted path guidance for the Trial of the Sekhemas.",
   "sk.profile": "Profile",
   "sk.active_profile": "Active Profile",
   "sk.debug": "Debug (show weights)",

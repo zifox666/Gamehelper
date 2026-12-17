@@ -211,6 +211,21 @@ namespace SekhemaHelper
             return layerCount > 0 && layerCount <= 64;
         }
 
+        internal static bool HasRoomLayers(IntPtr owner)
+        {
+            if (!TryResolveFloorData(owner, out _, out _, out var floor, out var count))
+                return false;
+            var layers = Mem.Read<StdVector>(floor + FloorData_Layers);
+            for (int i = 0; i < count; i++)
+            {
+                var rooms = Mem.Read<StdVector>(layers.First + i * LayerStride + LayerRooms);
+                int n = VecCount(rooms, RoomStride);
+                if (n < 1 || n > 64 || rooms.End.ToInt64() < rooms.Last.ToInt64())
+                    return false;
+            }
+            return true;
+        }
+
         // BFS the panel subtree (shallow) for the element whose child count == expected layer count
         // and whose first child has children (a layer with rooms).
         private static UiElementBase FindLayersContainer(UiElementBase root, int layerCount)

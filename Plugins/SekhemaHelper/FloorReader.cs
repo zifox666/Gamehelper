@@ -101,6 +101,24 @@ namespace SekhemaHelper
         private const float LargeMapScaleBaseline = 0.187812f;
         private static readonly double CameraAngle = 38.7 * Math.PI / 180;
 
+        internal static IntPtr FindSanctumPlugin(IntPtr areaAddr)
+        {
+            var pv = Mem.Read<StdVector>(areaAddr + Area_TerrainPluginsVec);
+            if (pv.First != IntPtr.Zero && pv.Last.ToInt64() > pv.First.ToInt64())
+            {
+                long n = (pv.Last.ToInt64() - pv.First.ToInt64()) / 8;
+                for (long i = 0; i < n && i < 32; i++)
+                {
+                    var cand = Mem.Read<IntPtr>(pv.First + (int)(i * 8));
+                    if (cand != IntPtr.Zero && Mem.Read<ushort>(cand + Plugin_TypeId) == SanctumPluginTypeId)
+                    {
+                        return cand;
+                    }
+                }
+            }
+            return IntPtr.Zero;
+        }
+
         public static FloorPlots Read()
         {
             var fp = new FloorPlots();
@@ -113,21 +131,7 @@ namespace SekhemaHelper
             var areaAddr = area.Address;
 
             // 1) locate SanctumPlugin in the terrain-plugin vector.
-            var plugin = IntPtr.Zero;
-            var pv = Mem.Read<StdVector>(areaAddr + Area_TerrainPluginsVec);
-            if (pv.First != IntPtr.Zero && pv.Last.ToInt64() > pv.First.ToInt64())
-            {
-                long n = (pv.Last.ToInt64() - pv.First.ToInt64()) / 8;
-                for (long i = 0; i < n && i < 32; i++)
-                {
-                    var cand = Mem.Read<IntPtr>(pv.First + (int)(i * 8));
-                    if (cand != IntPtr.Zero && Mem.Read<ushort>(cand + Plugin_TypeId) == SanctumPluginTypeId)
-                    {
-                        plugin = cand;
-                        break;
-                    }
-                }
-            }
+            var plugin = FindSanctumPlugin(areaAddr);
             if (plugin == IntPtr.Zero)
             {
                 fp.Status = "no SanctumPlugin (not in a Sanctum floor?)";
