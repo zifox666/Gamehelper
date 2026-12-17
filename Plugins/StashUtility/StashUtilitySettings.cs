@@ -10,6 +10,7 @@ namespace StashUtility
         public bool ExpertWaystoneMode = false;
         public bool EnableWaystoneManager = true;
         public bool EnableTabletManager = true;
+        public TabletFilter QuickTablets = new();
         public bool EnableTabletUI = true;
         public bool DisableBadTabletHighlight = false;
         public bool ShowOverlayInBackground = false;

@@ -19,7 +19,7 @@ namespace StashUtility
     using System.Reflection;
     using System.Runtime.InteropServices;
 
-    public sealed class StashUtilityCore : PCore<StashUtilitySettings>
+    public sealed partial class StashUtilityCore : PCore<StashUtilitySettings>
     {
         private object handleObj;
         private MethodInfo readStdWStringMethod;
@@ -109,6 +109,7 @@ namespace StashUtility
                 Settings.ScanEndOffset = 0x600;
             }
 
+            Settings.QuickTablets ??= new TabletFilter();
             if (Settings.TabletProfiles == null)
             {
                 Settings.TabletProfiles = new Dictionary<string, TabletProfile>();
@@ -347,7 +348,7 @@ namespace StashUtility
             Risk("MapMonsterStunAilmentThreshold", "ailment_threshold", "Monster ailment and stun thresholds");
             ImGuiHelper.ToolTip(T("threshold_hint", "Monsters have increased ailment and stun thresholds."));
             ImGui.Checkbox(T("only", "Flag only maps meeting the limits"), ref Settings.FilterBadModsOnlyOnHighlighted);
-            ImGui.TextWrapped(T("legend", "Dangerous maps use the warning border. The counts include warnings. Expert mode also contains tablets, jewels and display settings."));
+            ImGui.TextWrapped(T("legend", "Dangerous maps use the warning border. The counts include warnings. Expert mode also contains jewels and display settings."));
 
             if (Settings.FilterMaxExplicitMods || Settings.FilterMaxItemRarity || Settings.FilterMaxPackSize ||
                 Settings.FilterMinMonsterRarity || Settings.FilterMaxMonsterRarity ||
@@ -372,7 +373,20 @@ namespace StashUtility
             ImGui.Separator();
             if (!Settings.ExpertWaystoneMode)
             {
-                DrawSimpleWaystones();
+                if (ImGui.BeginTabBar("SimpleFilters"))
+                {
+                    if (ImGui.BeginTabItem(PluginText.T("stashutility.simple.maps", "Waystones")))
+                    {
+                        DrawSimpleWaystones();
+                        ImGui.EndTabItem();
+                    }
+                    if (ImGui.BeginTabItem(PluginText.T("stashutility.simple.tablets", "Tablets")))
+                    {
+                        DrawSimpleTablets();
+                        ImGui.EndTabItem();
+                    }
+                    ImGui.EndTabBar();
+                }
                 return;
             }
 
@@ -887,7 +901,9 @@ namespace StashUtility
                 ImGui.Unindent();
             }
 
-            if (Settings.EnableTabletManager)
+            if (Settings.EnableTabletManager && Settings.QuickTablets.Enabled)
+                ImGui.Checkbox(PluginText.T("stashutility.tablet.quick.override", "Quick rules active. Uncheck to use expert rules."), ref Settings.QuickTablets.Enabled);
+            if (Settings.EnableTabletManager && !Settings.QuickTablets.Enabled)
             {
                 ImGui.Indent();
                 if (ImGui.CollapsingHeader(PluginText.T("stashutility.tablet_mod_manager_header", "Tablet Mod Filter Manager")))
@@ -916,7 +932,7 @@ namespace StashUtility
                             string tabName = tabletType;
                             string tabId = tabletType.Replace(" ", "");
 
-                            if (ImGui.BeginTabItem(PluginText.T($"stashutility.tablet.category.{tabId}", tabName)))
+                            if (ImGui.BeginTabItem(TabletLabel(tabName)))
                             {
                                 var profile = Settings.TabletProfiles[tabletType];
 
@@ -935,8 +951,8 @@ namespace StashUtility
 
                                 var tabMods = Data.ModDatabase.AllTabletMods.Where(filterFunc).ToList();
 
-                                ImGui.InputTextWithHint($"##search{tabId}", PluginText.F("stashutility.tablet.search_category", "Search {0} Mods...", tabName), ref tabletSearchTerm, 64);
-                                var filtered = tabMods.Where(m => m.Name.Contains(tabletSearchTerm, StringComparison.OrdinalIgnoreCase) || m.Id.Contains(tabletSearchTerm, StringComparison.OrdinalIgnoreCase)).ToList();
+                                ImGui.InputTextWithHint($"##search{tabId}", PluginText.F("stashutility.tablet.search_category", "Search {0} Mods...", TabletLabel(tabName)), ref tabletSearchTerm, 64);
+                                var filtered = tabMods.Where(m => TabletSearch(m, tabletSearchTerm)).ToList();
 
                                 var prefixes = filtered.Where(m => m.Affix == "prefix").ToList();
                                 var suffixes = filtered.Where(m => m.Affix == "suffix").ToList();
@@ -1426,6 +1442,7 @@ namespace StashUtility
                 else
                 {
                     stashMaps = stashHits = bagMaps = bagHits = 0;
+                    stashTablets = stashTabletHits = bagTablets = bagTabletHits = 0;
                     if (previousSnapshot != null)
                     {
                         previousSnapshot = null;
@@ -2305,9 +2322,6 @@ namespace StashUtility
 
         private static readonly Models.WaystoneMod[] WaystoneDefs =
             Data.ModDatabase.AllWaystoneMods.OrderByDescending(d => d.Id.Length).ToArray();
-        private static readonly Models.TabletMod[] TabletDefs =
-            Data.ModDatabase.AllTabletMods.OrderByDescending(d => d.Id.Length).ToArray();
-
         private readonly record struct Mark(bool IsTablet, bool IsJewel, bool Bad, bool Great, Rarity Rarity);
         private readonly Dictionary<VisibleStashSlots.Slot, Mark?> marks = new(ReferenceEqualityComparer.Instance);
         private readonly List<(Mark Mark, Vector2 Pos, Vector2 Size)> drawings = new();
@@ -2321,6 +2335,7 @@ namespace StashUtility
                 marks.Clear();
                 drawings.Clear();
                 stashMaps = stashHits = bagMaps = bagHits = 0;
+                stashTablets = stashTabletHits = bagTablets = bagTabletHits = 0;
                 foreach (var slot in visible)
                 {
                     if (!slot.Path.Contains("MapKey", StringComparison.OrdinalIgnoreCase) &&
@@ -2335,6 +2350,13 @@ namespace StashUtility
                     {
                         if (slot.Inventory) { bagMaps++; if (mark.HasValue) bagHits++; }
                         else { stashMaps++; if (mark.HasValue) stashHits++; }
+                    }
+                    else if (slot.Path.Contains("TowerAugment", StringComparison.OrdinalIgnoreCase) ||
+                        slot.Path.Contains("Tablet", StringComparison.OrdinalIgnoreCase))
+                    {
+                        bool hit = mark.HasValue && !(mark.Value.Bad && Settings.DisableBadTabletHighlight);
+                        if (slot.Inventory) { bagTablets++; if (hit) bagTabletHits++; }
+                        else { stashTablets++; if (hit) stashTabletHits++; }
                     }
                     marks[slot] = mark;
                     if (mark.HasValue) drawings.Add((mark.Value, slot.Position, slot.Size));
@@ -2383,6 +2405,17 @@ namespace StashUtility
             if (item.TryGetComponent<Mods>(out var modsComponent))
             {
                 rarity = modsComponent.Rarity;
+            }
+
+            TabletProfile tabletProfile = null;
+            if (isTablet)
+            {
+                if (modsComponent == null) return null;
+                var type = TabletFilter.Identify(name, path, internalNameStr);
+                if (Settings.QuickTablets.Enabled)
+                    return Settings.QuickTablets.Matches(type, (int)rarity, modsComponent.ExplicitMods)
+                        ? new Mark(true, false, false, false, rarity) : null;
+                Settings.TabletProfiles?.TryGetValue(type, out tabletProfile);
             }
 
             if (isWaystone && Settings.HideNormalWaystones && rarity == GameHelper.RemoteEnums.Rarity.Normal) return null;
@@ -2482,47 +2515,10 @@ namespace StashUtility
                     }
                     else if (isTablet)
                     {
-                        string tabletType = "Breach Tablet";
-                        if (!string.IsNullOrEmpty(name))
+                        if (tabletProfile != null)
                         {
-                            if (name.Contains("Breach")) tabletType = "Breach Tablet";
-                            else if (name.Contains("Expedition")) tabletType = "Expedition Tablet";
-                            else if (name.Contains("Delirium")) tabletType = "Delirium Tablet";
-                            else if (name.Contains("Ritual")) tabletType = "Ritual Tablet";
-                            else if (name.Contains("Irradiated")) tabletType = "Irradiated Tablet";
-                            else if (name.Contains("Overseer")) tabletType = "Overseer Tablet";
-                            else if (name.Contains("Abyss")) tabletType = "Abyss Tablet";
-                            else if (name.Contains("Temple") || name.Contains("Incursion")) tabletType = "Temple Tablet";
-                            else
-                            {
-                                if (path.Contains("BreachAugment", StringComparison.OrdinalIgnoreCase)) tabletType = "Breach Tablet";
-                                else if (path.Contains("ExpeditionAugment", StringComparison.OrdinalIgnoreCase)) tabletType = "Expedition Tablet";
-                                else if (path.Contains("DeliriumAugment", StringComparison.OrdinalIgnoreCase)) tabletType = "Delirium Tablet";
-                                else if (path.Contains("RitualAugment", StringComparison.OrdinalIgnoreCase)) tabletType = "Ritual Tablet";
-                                else if (path.Contains("GenericAugment", StringComparison.OrdinalIgnoreCase)) tabletType = "Irradiated Tablet";
-                                else if (path.Contains("MapBossAugment", StringComparison.OrdinalIgnoreCase)) tabletType = "Overseer Tablet";
-                                else if (path.Contains("AbyssAugment", StringComparison.OrdinalIgnoreCase)) tabletType = "Abyss Tablet";
-                                else if (path.Contains("IncursionAugment", StringComparison.OrdinalIgnoreCase)) tabletType = "Temple Tablet";
-                            }
-                        }
-                        else
-                        {
-                            if (path.Contains("BreachAugment", StringComparison.OrdinalIgnoreCase)) tabletType = "Breach Tablet";
-                            else if (path.Contains("ExpeditionAugment", StringComparison.OrdinalIgnoreCase)) tabletType = "Expedition Tablet";
-                            else if (path.Contains("DeliriumAugment", StringComparison.OrdinalIgnoreCase)) tabletType = "Delirium Tablet";
-                            else if (path.Contains("RitualAugment", StringComparison.OrdinalIgnoreCase)) tabletType = "Ritual Tablet";
-                            else if (path.Contains("GenericAugment", StringComparison.OrdinalIgnoreCase)) tabletType = "Irradiated Tablet";
-                            else if (path.Contains("MapBossAugment", StringComparison.OrdinalIgnoreCase)) tabletType = "Overseer Tablet";
-                            else if (path.Contains("AbyssAugment", StringComparison.OrdinalIgnoreCase)) tabletType = "Abyss Tablet";
-                            else if (path.Contains("IncursionAugment", StringComparison.OrdinalIgnoreCase)) tabletType = "Temple Tablet";
-                        }
-
-                        if (Settings.TabletProfiles != null && Settings.TabletProfiles.TryGetValue(tabletType, out var profile))
-                        {
-                            var def = TabletDefs
-                                .FirstOrDefault(d => mod.name.Contains(d.Id, StringComparison.OrdinalIgnoreCase)
-                                    || (d.Id.StartsWith("Tower", StringComparison.OrdinalIgnoreCase) && mod.name.Contains(d.Id.Substring(5), StringComparison.OrdinalIgnoreCase)));
-
+                            var profile = tabletProfile;
+                            var def = TabletFilter.Resolve(mod.name);
                             if (def != null)
                             {
                                 bool passesRollCheck = true;
@@ -3507,7 +3503,8 @@ namespace StashUtility
             bool isBad = profile.BadModPatterns.Contains(mod.Id);
             bool isGod = profile.GodModPatterns.Contains(mod.Id);
 
-            ImGui.TextWrapped(mod.Name.Replace("%", "%%"));
+            ImGui.TextWrapped(TabletName(mod).Replace("%", "%%"));
+            ImGuiHelper.ToolTip(mod.Id);
 
             if (ImGui.Checkbox(PluginText.Label("stashutility.tablet.good", "Good", $"g_{tabId}_{mod.Id}"), ref isGood))
             {
@@ -3540,7 +3537,7 @@ namespace StashUtility
                 int intRoll = (int)requiredRoll;
                 ImGui.SetNextItemWidth(150f);
                 string formatStr = mod.Name.Contains("%") ? "%d%%" : "%d";
-                if (ImGui.SliderInt($"Req. Min Roll##min_{tabId}_{mod.Id}", ref intRoll, (int)mod.MinRoll, (int)mod.MaxRoll, formatStr))
+                if (ImGui.SliderInt($"{PluginText.T("stashutility.tablet.quick.roll", "Minimum roll")}##min_{tabId}_{mod.Id}", ref intRoll, (int)mod.MinRoll, (int)mod.MaxRoll, formatStr))
                 {
                     profile.ModRequiredMinRolls[mod.Id] = (float)intRoll;
                     SaveSettings();
