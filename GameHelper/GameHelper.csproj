@@ -37,11 +37,27 @@
     <EmbeddedResource Include="Data\MonsterCategories.tsv" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Bundled fonts for the optional Universal Font mode (DejaVuSans + GNU Unifont). -->
+    <!-- Barlow/JetBrains Mono: UI faces. DejaVuSans/Unifont: fallback for other scripts. -->
+    <None Include="fonts\Barlow-Medium.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="fonts\Barlow-OFL.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="fonts\JetBrainsMono-Regular.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="fonts\JetBrainsMono-OFL.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Include="fonts\DejaVuSans.ttf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="fonts\unifont.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <!-- First-run settings, applied by UserStorage when the user has none yet. -->
+    <None Include="defaults\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="Localization\*.json">

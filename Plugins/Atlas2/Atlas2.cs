@@ -1,5 +1,6 @@
 ﻿namespace Atlas2
 {
+    using GameHelper.Ui;
     using GameHelper;
     using GameHelper.Plugin;
     using GameHelper.RemoteObjects.Components;
@@ -465,7 +466,7 @@
             }
             float resScale = ComputeDisplayScale(Settings.BaseWidth, Settings.BaseHeight);
             float uiScale = Math.Clamp(Settings.ScaleMultiplier * resScale, 0.5f, 4.0f);
-            using (new FontScaleScope(uiScale))
+            using (UiFonts.Scaled(uiScale))
             {
                 if (!Settings.ControllerMode)
                     if (inventoryPanel)
@@ -671,7 +672,7 @@
                     }
 
                     drawList.AddRectFilled(bgPos, bgPos + bgSize, ImGuiHelper.Color(backgroundColor), rounding);
-                    drawList.AddText(drawPosition, ImGuiHelper.Color(fontColor), label);
+                    drawList.AddLabel(drawPosition, ImGuiHelper.Color(fontColor), label);
 
                     if (Settings.ShowNodeIndex)
                     {
@@ -681,7 +682,7 @@
                         var indexPad = new Vector2(3f, 1f) * uiScale;
                         drawList.AddRectFilled(indexPos - indexPad, indexPos + indexSize + indexPad,
                             ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.8f)), rounding);
-                        drawList.AddText(indexPos, ImGuiHelper.Color(fontColor), indexText);
+                        drawList.AddLabel(indexPos, ImGuiHelper.Color(fontColor), indexText);
                     }
 
                     float labelCenterX = drawPosition.X + textSize.X * 0.5f;
@@ -700,7 +701,7 @@
                         var countText = $"Links: {nd.ConnectedGridPositions.Count}  Badges: {nd.BadgeCount}";
                         var countTextSize = ImGui.CalcTextSize(countText);
                         var countPos = new Vector2(labelCenterX - countTextSize.X * 0.5f, nextRowTopY);
-                        drawList.AddText(countPos, ImGuiHelper.Color(fontColor), countText);
+                        drawList.AddLabel(countPos, ImGuiHelper.Color(fontColor), countText);
                         nextRowTopY += countTextSize.Y + rowGap;
                     }
 
@@ -740,7 +741,7 @@
                         var labelPad = new Vector2(4f, 1f) * uiScale;
                         drawList.AddRectFilled(labelPos - labelPad, labelPos + labelSize + labelPad,
                             ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 1f)), 3f * uiScale);
-                        drawList.AddText(labelPos, label.Color, label.Text);
+                        drawList.AddLabel(labelPos, label.Color, label.Text);
                     }
                 }
 
@@ -760,7 +761,7 @@
                         if (!allCenters.TryGetValue(prediction.Key, out var center))
                             continue;
                         var size = ImGui.CalcTextSize(prediction.Value);
-                        drawList.AddText(center - new Vector2(size.X * 0.5f, size.Y + 18f * uiScale),
+                        drawList.AddLabel(center - new Vector2(size.X * 0.5f, size.Y + 18f * uiScale),
                             ImGuiHelper.Color(new Vector4(0.25f, 1f, 0.35f, 1f)), prediction.Value);
                     }
                 }
@@ -1163,7 +1164,7 @@
         {
             var size = ImGui.CalcTextSize(text);
             var pos = new Vector2(centerX - size.X * 0.5f, nextRowTopY);
-            drawList.AddText(pos, ImGuiHelper.Color(fontColor), text);
+            drawList.AddLabel(pos, ImGuiHelper.Color(fontColor), text);
             nextRowTopY += size.Y + rowGap;
         }
 
@@ -1208,32 +1209,12 @@
 
                 var textSize = ImGui.CalcTextSize(abbrev);
                 var textPos = squareMin + (boxSize - textSize) * 0.5f;
-                drawList.AddText(textPos, ImGuiHelper.Color(info.FtColor), abbrev);
+                drawList.AddLabel(textPos, ImGuiHelper.Color(info.FtColor), abbrev);
 
                 basePos.X += boxSize.X;
             }
 
             nextRowTopY += fixedHeight + rowGap;
-        }
-
-        private readonly struct FontScaleScope : IDisposable
-        {
-            private readonly ImFontPtr _font;
-            private readonly float _prevScale;
-            public FontScaleScope(float scale)
-            {
-                _font = ImGui.GetFont();
-                _prevScale = _font.Scale;
-                _font.Scale = _prevScale * scale;
-                ImGui.PushFont(_font);
-            }
-            public void Dispose()
-            {
-                // PopFont rebinds the previous font and recomputes its size from Scale. Restore
-                // the shared font first so this scope cannot resize later GameHelper windows.
-                _font.Scale = _prevScale;
-                ImGui.PopFont();
-            }
         }
 
         private void MoveMapGroup(int index, int direction)

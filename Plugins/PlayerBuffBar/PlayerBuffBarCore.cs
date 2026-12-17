@@ -1,5 +1,6 @@
 ﻿namespace PlayerBuffBar
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.Diagnostics;
@@ -826,8 +827,7 @@
             var hint = this.PluginText.T("hud.drag_hint", "Drag to move. Disable dummy in settings when done.");
             var hintSize = ImGui.CalcTextSize(hint);
             var hintPos = new Vector2(fixedTopLeft.X, fixedTopLeft.Y - hintSize.Y - 4f);
-            draw.AddText(hintPos + Vector2.One, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.9f)), hint);
-            draw.AddText(hintPos, ImGuiHelper.Color(new Vector4(0.75f, 0.9f, 1f, 0.95f)), hint);
+            draw.AddLabel(hintPos, ImGuiHelper.Color(new Vector4(0.75f, 0.9f, 1f, 0.95f)), hint);
 
             ImGui.SetNextWindowPos(fixedTopLeft, ImGuiCond.Always);
             ImGui.SetNextWindowSize(new Vector2(rowWidth, rowHeight), ImGuiCond.Always);
@@ -835,7 +835,7 @@
             ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
             ImGui.PushStyleColor(ImGuiCol.WindowBg, Vector4.Zero);
 
-            if (!ImGui.Begin(
+            if (!UiWindow.Begin(
                     $"###PlayerBuffBarDummy_{windowId}",
                     ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove |
                     ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground))
@@ -871,7 +871,7 @@
             var borderColor = this.GetResourceBorderColor(entry.WatchId, alpha);
             var tint = ImGuiHelper.Color(new Vector4(1f, 1f, 1f, alpha));
 
-            draw.AddRectFilled(rectMin, rectMax, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.55f * alpha)), 4f);
+            draw.AddPlate(rectMin, rectMax, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.55f * alpha)));
             draw.AddRect(rectMin, rectMax, ImGuiHelper.Color(borderColor), 4f, ImDrawFlags.None, entry.IsActive ? 2f : 1f);
 
             if (this.iconLoader.TryGetTexture(entry.WatchId, out var ptr, out _, out _))
@@ -890,7 +890,7 @@
                 };
 
                 var textSize = ImGui.CalcTextSize(shortLabel);
-                draw.AddText(
+                draw.AddLabel(
                     rectMin + new Vector2((size - textSize.X) * 0.5f, (size - textSize.Y) * 0.5f),
                     tint,
                     shortLabel);
@@ -907,17 +907,13 @@
             {
                 var badgeHeight = MathF.Max(countSize.Y + 2f, 12f);
                 var badgeMin = new Vector2(rectMin.X, rectMax.Y - badgeHeight);
-                draw.AddRectFilled(badgeMin, rectMax, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.88f * alpha)), 2f);
+                draw.AddPlate(badgeMin, rectMax, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.88f * alpha)));
                 textPos = new Vector2(
                     rectMin.X + (size - countSize.X) * 0.5f,
                     badgeMin.Y + (badgeHeight - countSize.Y) * 0.5f);
             }
-            else
-            {
-                draw.AddText(textPos + Vector2.One, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.9f * alpha)), countLabel);
-            }
 
-            draw.AddText(
+            draw.AddLabel(
                 textPos,
                 ImGuiHelper.Color(new Vector4(textColor.X, textColor.Y, textColor.Z, alpha)),
                 countLabel);
@@ -939,7 +935,7 @@
             var alpha = entry.IsActive ? 1f : this.Settings.InactiveIconAlpha;
             var tint = ImGuiHelper.Color(new Vector4(1f, 1f, 1f, alpha));
 
-            draw.AddRectFilled(rectMin, rectMax, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.45f * alpha)), 4f);
+            draw.AddRectFilled(rectMin, rectMax, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.45f * alpha)));
 
             if (this.iconLoader.TryGetTexture(entry.WatchId, out var ptr, out _, out _))
             {
@@ -949,7 +945,7 @@
             {
                 var fallback = entry.WatchId.Length >= 2 ? entry.WatchId[..2].ToUpperInvariant() : "?";
                 var textSize = ImGui.CalcTextSize(fallback);
-                draw.AddText(
+                draw.AddLabel(
                     rectMin + new Vector2((size - textSize.X) * 0.5f, (size - textSize.Y) * 0.5f),
                     tint,
                     fallback);
@@ -974,8 +970,7 @@
                 var label = FormatSeconds(entry.TimeLeft);
                 var textSize = ImGui.CalcTextSize(label);
                 var textPos = new Vector2(pos.X + (size - textSize.X) * 0.5f, pos.Y + size + 1f);
-                draw.AddText(textPos + Vector2.One, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.9f)), label);
-                draw.AddText(textPos, ImGuiHelper.Color(this.GetBuffTextColor(alpha)), label);
+                draw.AddLabel(textPos, ImGuiHelper.Color(this.GetBuffTextColor(alpha)), label);
             }
         }
 
@@ -995,14 +990,10 @@
 
             if (this.Settings.ShowResourceCountBackground)
             {
-                draw.AddRectFilled(badgeMin, rectMax, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.88f * alpha)), 2f);
-            }
-            else
-            {
-                draw.AddText(textPos + Vector2.One, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.9f * alpha)), label);
+                draw.AddPlate(badgeMin, rectMax, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.88f * alpha)));
             }
 
-            draw.AddText(textPos, ImGuiHelper.Color(this.GetBuffTextColor(alpha)), label);
+            draw.AddLabel(textPos, ImGuiHelper.Color(this.GetBuffTextColor(alpha)), label);
         }
 
         private Vector4 GetBuffTextColor(float alpha) =>
@@ -1067,8 +1058,8 @@
                     rowWidth);
                 var bgMin = topLeft;
                 var bgMax = new Vector2(topLeft.X + MathF.Min(size.X + pad * 2f, maxWidth), topLeft.Y + size.Y + pad);
-                draw.AddRectFilled(bgMin, bgMax, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.55f)), 4f);
-                draw.AddText(new Vector2(topLeft.X + pad, topLeft.Y + pad * 0.5f), ImGuiHelper.Color(this.Settings.ChargeTextColor), resourceLine);
+                draw.AddPlate(bgMin, bgMax, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.55f)));
+                draw.AddLabel(new Vector2(topLeft.X + pad, topLeft.Y + pad * 0.5f), ImGuiHelper.Color(this.Settings.ChargeTextColor), resourceLine);
             }
 
             this.Settings.EnsureBuffBarSlots();
@@ -1111,9 +1102,9 @@
 
                     var bgMin = new Vector2(x, y);
                     var bgMax = new Vector2(x + chipWidth, y + chipHeight);
-                    draw.AddRectFilled(bgMin, bgMax, ImGuiHelper.Color(color), 4f);
-                    draw.AddRect(bgMin, bgMax, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.35f)), 4f);
-                    draw.AddText(new Vector2(x + pad, y + pad * 0.5f), ImGuiHelper.Color(this.GetBuffTextColor(entry.IsActive ? 1f : 0.75f)), text);
+                    draw.AddRectFilled(bgMin, bgMax, ImGuiHelper.Color(color));
+                    draw.AddRect(bgMin, bgMax, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.35f)));
+                    draw.AddLabel(new Vector2(x + pad, y + pad * 0.5f), ImGuiHelper.Color(this.GetBuffTextColor(entry.IsActive ? 1f : 0.75f)), text);
 
                     y += chipHeight + 2f;
                 }

@@ -1,0 +1,19 @@
+{
+  "HistorySize": 50,
+  "MaxSessions": 30,
+  "League": "Conquerors of Wraeclast",
+  "LeaguePinned": true,
+  "UseCustomLeague": false,
+  "CacheTtlMinutes": 60,
+  "BarBottomOffset": 5.0,
+  "BarOnRight": true,
+  "BarOpacity": 0.55,
+  "ShowKills": true,
+  "CompactHeight": 115.0,
+  "CompactWidth": 730.0,
+  "UiScale": 1.2,
+  "ShowPickupToasts": false,
+  "NotifyMinEx": 20.0,
+  "NotifyDurationSec": 2.5,
+  "ShowPricesInDivineOnly": false
+}

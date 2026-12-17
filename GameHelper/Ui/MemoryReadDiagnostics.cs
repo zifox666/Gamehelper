@@ -86,7 +86,7 @@ public static class MemoryReadDiagnostics
             }
 
             ImGui.SetNextWindowSize(new Vector2(900, 500), ImGuiCond.FirstUseEver);
-            if (ImGui.Begin("Memory Read Diagnostics", ref Core.GHSettings.ShowMemoryDiagnostics, ImGuiWindowFlags.MenuBar))
+            if (UiWindow.Begin("Memory Read Diagnostics", ref Core.GHSettings.ShowMemoryDiagnostics, ImGuiWindowFlags.MenuBar))
             {
                 RefreshRowsThrottled();
 
@@ -451,29 +451,29 @@ internal sealed class DiagnosticRow
         if (total < 20)
         {
             this.Verdict = "too few";
-            this.VerdictColor = new Vector4(0.6f, 0.6f, 0.6f, 1f);
+            this.VerdictColor = ImGuiTheme.TextMuted;
         }
         else if (repeatsHeavily && dominantIsPlausible)
         {
             this.Verdict = "likely structural";
-            this.VerdictColor = new Vector4(1f, 0.4f, 0.4f, 1f);
+            this.VerdictColor = ImGuiTheme.Danger;
         }
         else if (repeatsHeavily)
         {
             // Same null/out-of-range value read over and over: a field that wasn't ready yet
             // (typical during area load), not a layout error.
             this.Verdict = "null/not-ready";
-            this.VerdictColor = new Vector4(0.6f, 0.8f, 1f, 1f);
+            this.VerdictColor = ImGuiTheme.Info;
         }
         else if (uniqueAddresses >= total / 2.0)
         {
             this.Verdict = "races (varied)";
-            this.VerdictColor = new Vector4(0.4f, 0.9f, 0.4f, 1f);
+            this.VerdictColor = ImGuiTheme.Success;
         }
         else
         {
             this.Verdict = "mixed";
-            this.VerdictColor = new Vector4(1f, 0.85f, 0.4f, 1f);
+            this.VerdictColor = ImGuiTheme.Warning;
         }
     }
 

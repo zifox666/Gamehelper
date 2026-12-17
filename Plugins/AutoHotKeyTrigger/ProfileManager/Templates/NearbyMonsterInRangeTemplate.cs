@@ -91,6 +91,7 @@ namespace AutoHotKeyTrigger.ProfileManager.Templates
                 ImGui.EndCombo();
             }
 
+            ImGui.AlignTextToFramePadding();
             ImGui.Text(AhkText.T("template.within_range", "within range"));
             ImGui.SameLine();
             ImGui.SetNextItemWidth(ImGui.GetFontSize() * 12);

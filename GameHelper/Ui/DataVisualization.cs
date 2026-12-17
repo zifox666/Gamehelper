@@ -39,7 +39,7 @@ namespace GameHelper.Ui
                     continue;
                 }
 
-                if (ImGui.Begin("Data Visualization", ref Core.GHSettings.ShowDataVisualization))
+                if (UiWindow.Begin("Data Visualization", ref Core.GHSettings.ShowDataVisualization))
                 {
                     if (ImGui.CollapsingHeader("Settings"))
                     {

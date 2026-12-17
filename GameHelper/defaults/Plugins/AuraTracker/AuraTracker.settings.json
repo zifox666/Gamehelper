@@ -1,0 +1,90 @@
+{
+  "DrawWhenGameInBackground": false,
+  "ScreenRangePx": 1800.0,
+  "MaxEnemies": 5,
+  "OnlyBeasts": false,
+  "EnableAuraFilter": false,
+  "AuraFilterMatchAll": false,
+  "AuraFilters": [],
+  "ChipColorSeed": 0,
+  "MinRarityToShow": "Magic",
+  "LeftAnchor": {
+    "X": 350.0,
+    "Y": 250.0
+  },
+  "EntrySpacing": 16.0,
+  "BarToBuffSpacing": 3.0,
+  "MaxListHeight": 0.0,
+  "PanelWidth": 300.0,
+  "ShowPanelBackground": true,
+  "PanelBg": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": 0.0,
+    "W": 0.35
+  },
+  "PanelBorder": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": 0.0,
+    "W": 0.8
+  },
+  "PanelPadding": {
+    "X": 8.0,
+    "Y": 8.0
+  },
+  "PanelCornerRadius": 6.0,
+  "PanelRightSafeMargin": 24.0,
+  "FancyPanelShadow": true,
+  "FancyRarityStripe": true,
+  "FancyBarGloss": true,
+  "FancyBarInnerBorder": true,
+  "FancyEsDivider": true,
+  "FancyChipGloss": true,
+  "PanelShadowSize": 10.0,
+  "PanelShadowAlpha": 0.25,
+  "ChipCornerRadius": 6.0,
+  "ChipShadowAlpha": 0.25,
+  "ChipGlossAlpha": 0.25,
+  "BarCornerRadius": 5.0,
+  "BarInnerBorderAlpha": 0.35,
+  "EsDividerAlpha": 0.75,
+  "BarBg": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": 0.0,
+    "W": 0.5
+  },
+  "BarHpFill": {
+    "X": 1.0,
+    "Y": 0.35,
+    "Z": 0.2,
+    "W": 1.0
+  },
+  "BarEsFill": {
+    "X": 0.0,
+    "Y": 1.0,
+    "Z": 1.0,
+    "W": 1.0
+  },
+  "BarSize": {
+    "X": 180.0,
+    "Y": 18.0
+  },
+  "ShowHpPercent": false,
+  "BuffPad": 2.0,
+  "MaxBuffsPerEnemy": 12,
+  "BuffBgAlpha": 0.35,
+  "BuffTextScale": 1.0,
+  "ShowDurations": true,
+  "ShowDps": true,
+  "ShowOverallDps": false,
+  "DpsSmoothingSeconds": 0.7,
+  "DpsTextColor": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 0.6,
+    "W": 1.0
+  },
+  "ChipOverrides": []
+}

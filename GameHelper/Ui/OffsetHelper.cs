@@ -32,11 +32,11 @@ namespace GameHelper.Ui
     /// </summary>
     public static class OffsetHelper
     {
-        private static readonly Vector4 Green = new(0.40f, 0.90f, 0.40f, 1f);
-        private static readonly Vector4 Red = new(1.00f, 0.40f, 0.40f, 1f);
-        private static readonly Vector4 Yellow = new(1.00f, 0.85f, 0.40f, 1f);
-        private static readonly Vector4 Grey = new(0.60f, 0.60f, 0.60f, 1f);
-        private static readonly Vector4 Blue = new(0.60f, 0.80f, 1.00f, 1f);
+        private static readonly Vector4 Green = ImGuiTheme.Success;
+        private static readonly Vector4 Red = ImGuiTheme.Danger;
+        private static readonly Vector4 Yellow = ImGuiTheme.Warning;
+        private static readonly Vector4 Grey = ImGuiTheme.TextMuted;
+        private static readonly Vector4 Blue = ImGuiTheme.Accent;
 
         private static SweepResult? lastSweep;
         private static bool autoRefresh;
@@ -132,7 +132,7 @@ namespace GameHelper.Ui
 
                 OccludeRects.Clear();
                 ImGui.SetNextWindowSize(new Vector2(720, 640), ImGuiCond.FirstUseEver);
-                if (ImGui.Begin("OffsetHelper (OH)", ref Core.GHSettings.ShowOffsetHelper))
+                if (UiWindow.Begin("OffsetHelper (OH)", ref Core.GHSettings.ShowOffsetHelper))
                 {
                     RecordOcclusion();
                     DrawToolbar();
@@ -978,7 +978,7 @@ namespace GameHelper.Ui
                 var e = PinnedEntities[i];
                 var open = true;
                 ImGui.SetNextWindowSize(new Vector2(560, 520), ImGuiCond.FirstUseEver);
-                if (ImGui.Begin($"{e.EntityType}#{e.Id}###odcard_{e.GetHashCode()}", ref open))
+                if (UiWindow.Begin($"{e.EntityType}#{e.Id}###odcard_{e.GetHashCode()}", ref open))
                 {
                     RecordOcclusion();
                     DrawCardBody(e);
@@ -1232,14 +1232,14 @@ namespace GameHelper.Ui
                 var labelPos = new Vector2(min.X, min.Y - 16);
                 var textSize = ImGui.CalcTextSize(label);
                 draw.AddRectFilled(labelPos, labelPos + textSize + new Vector2(4, 2), BoxLabelBg);
-                draw.AddText(labelPos + new Vector2(2, 0), color, label);
+                draw.AddLabel(labelPos + new Vector2(2, 0), color, label);
 
                 if (i == hovered)
                 {
                     // The [x] is drawn only on the hovered box (the only interactive one).
                     var closeMin = new Vector2(labelPos.X + textSize.X + 6, min.Y - 16);
                     draw.AddRect(closeMin, closeMin + new Vector2(14, 14), BoxRed);
-                    draw.AddText(closeMin + new Vector2(3, -1), BoxRed, "x");
+                    draw.AddLabel(closeMin + new Vector2(3, -1), BoxRed, "x");
                 }
             }
 
@@ -1273,7 +1273,7 @@ namespace GameHelper.Ui
                                            ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoNav |
                                            ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoBackground |
                                            ImGuiWindowFlags.NoBringToFrontOnFocus;
-            if (ImGui.Begin("##odboxhit", flags))
+            if (UiWindow.Begin("##odboxhit", flags))
             {
                 ImGui.SetCursorScreenPos(min);
                 if (ImGui.InvisibleButton("##odboxbody", new Vector2(Math.Max(1f, max.X - min.X), Math.Max(1f, max.Y - min.Y))))

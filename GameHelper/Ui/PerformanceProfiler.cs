@@ -13,6 +13,7 @@ using System.Linq;
 using System.Numerics;
 using Coroutine;
 using CoroutineEvents;
+using GameHelper.Localization;
 using ImGuiNET;
 
 /// <summary>
@@ -56,15 +57,15 @@ public static class PerformanceProfiler
             }
 
             ImGui.SetNextWindowSize(new Vector2(700, 500), ImGuiCond.FirstUseEver);
-            if (ImGui.Begin("Performance Profiler", ref Core.GHSettings.ShowPerfProfiler, ImGuiWindowFlags.MenuBar))
+            if (UiWindow.Begin(OverlayLocalization.Title("settings.tools.performance_profiler", "Performance Profiler", "PerformanceProfiler"), ref Core.GHSettings.ShowPerfProfiler, ImGuiWindowFlags.MenuBar))
             {
                 if (ImGui.BeginMenuBar())
                 {
-                    if (ImGui.MenuItem("Reset"))
+                    if (ImGui.MenuItem(OverlayLocalization.T("perf.reset", "Reset")))
                     {
                         ProfileData.Clear();
                     }
-                    ImGui.Checkbox("Current Frame Only", ref showCurrentFrameOnly);
+                    ImGui.Checkbox(OverlayLocalization.T("perf.current_frame", "Current Frame Only"), ref showCurrentFrameOnly);
                     ImGui.EndMenuBar();
                 }
                 
@@ -105,10 +106,10 @@ public static class PerformanceProfiler
                         ImGuiTableFlags.Sortable | ImGuiTableFlags.ScrollY | ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp,
                         ImGui.GetContentRegionAvail()))
                 {
-                    ImGui.TableSetupColumn("Count");
-                    ImGui.TableSetupColumn("Name");
-                    ImGui.TableSetupColumn("Avg (Call)");
-                    ImGui.TableSetupColumn("Avg (Frame)", ImGuiTableColumnFlags.DefaultSort);
+                    ImGui.TableSetupColumn(OverlayLocalization.T("perf.count", "Count"));
+                    ImGui.TableSetupColumn(OverlayLocalization.T("perf.name", "Name"));
+                    ImGui.TableSetupColumn(OverlayLocalization.T("perf.avg_call", "Avg (Call)"));
+                    ImGui.TableSetupColumn(OverlayLocalization.T("perf.avg_frame", "Avg (Frame)"), ImGuiTableColumnFlags.DefaultSort);
                     
                     ImGui.TableSetupScrollFreeze(0, 1);
                     ImGui.TableHeadersRow();

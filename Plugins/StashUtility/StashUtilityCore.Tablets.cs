@@ -1,5 +1,6 @@
 namespace StashUtility
 {
+    using GameHelper.Ui;
     using GameHelper.Plugin;
     using GameHelper.Utils;
     using ImGuiNET;
@@ -31,7 +32,7 @@ namespace StashUtility
             if (!Settings.EnableTabletManager) return;
             ImGui.SameLine();
             ImGui.Checkbox(PluginText.T("stashutility.simple.outline", "Draw borders"), ref Settings.ShowTabletModBorder);
-            ImGui.TextColored(new Vector4(0.4f, 0.85f, 1f, 1f),
+            ImGui.TextColored(ImGuiTheme.Accent,
                 PluginText.F("stashutility.tablet.quick.matches", "Tablets   Stash {0}/{1}    Bag {2}/{3}",
                     stashTabletHits, stashTablets, bagTabletHits, bagTablets));
 

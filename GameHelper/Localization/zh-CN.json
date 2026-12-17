@@ -138,5 +138,19 @@
   "game_process.done": "完成",
   "game_process.retry_or_delay": "重试或稍后选择",
   "overlay_killer.title": "检测到 PvP 模式",
-  "overlay_killer.message": "请不要在 PvP 模式中作弊。GameHelper 并非为 PvP 作弊而创建。Overlay 将在 {0} 秒后关闭。"
+  "overlay_killer.message": "请不要在 PvP 模式中作弊。GameHelper 并非为 PvP 作弊而创建。Overlay 将在 {0} 秒后关闭。",
+  "perf.title": "性能统计",
+  "perf.memory": "内存：{0} MB",
+  "perf.event_coroutines": "事件协程：{0}",
+  "perf.tick_coroutines": "计时协程：{0}",
+  "perf.entities": "实体总数：{0}",
+  "perf.awake": "活跃实体：{0}",
+  "perf.useless": "无用实体：{0}",
+  "perf.average": "最近 {0} 秒平均",
+  "perf.reset": "重置",
+  "perf.current_frame": "仅当前帧",
+  "perf.count": "次数",
+  "perf.name": "名称",
+  "perf.avg_call": "平均（每次）",
+  "perf.avg_frame": "平均（每帧）"
 }

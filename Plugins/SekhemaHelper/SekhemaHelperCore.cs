@@ -1,5 +1,6 @@
 namespace SekhemaHelper
 {
+    using GameHelper.Ui;
     using GameHelper;
     using GameHelper.Localization;
     using GameHelper.Plugin;
@@ -619,7 +620,7 @@ namespace SekhemaHelper
                         if (!room.HasWidget)
                             continue;
                         var txt = $"W:{weights[(room.Layer, room.Index)]:F0}\n{debugTexts[(room.Layer, room.Index)]}";
-                        drawList.AddText(room.ScreenPos, ImGuiHelper.Color(Settings.TextColor), txt);
+                        drawList.AddLabel(room.ScreenPos, ImGuiHelper.Color(Settings.TextColor), txt);
                     }
             }
 
@@ -1124,7 +1125,7 @@ namespace SekhemaHelper
             var size = ImGui.CalcTextSize(text);
             drawList.AddRectFilled(pos - new Vector2(4, 2), pos + size + new Vector2(4, 2),
                 ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.8f)));
-            drawList.AddText(pos, ImGuiHelper.Color(new Vector4(0.5f, 1f, 0.6f, 1f)), text);
+            drawList.AddLabel(pos, ImGuiHelper.Color(new Vector4(0.5f, 1f, 0.6f, 1f)), text);
         }
 
         private void DebugHud(ImDrawListPtr drawList, string text)
@@ -1135,7 +1136,7 @@ namespace SekhemaHelper
             var size = ImGui.CalcTextSize(text);
             drawList.AddRectFilled(pos - new Vector2(4, 2), pos + size + new Vector2(4, 2),
                 ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.8f)));
-            drawList.AddText(pos, ImGuiHelper.Color(new Vector4(1f, 0.9f, 0.2f, 1f)), "SekhemaHelper: " + text);
+            drawList.AddLabel(pos, ImGuiHelper.Color(new Vector4(1f, 0.9f, 0.2f, 1f)), "SekhemaHelper: " + text);
         }
 
         [DllImport("user32.dll")]

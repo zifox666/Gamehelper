@@ -1,5 +1,6 @@
 namespace Hiveblood
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.Diagnostics;
@@ -72,7 +73,7 @@ namespace Hiveblood
 
         public override void DrawSettings()
         {
-            ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.92f, 0.2f, 1f));
+            ImGui.PushStyleColor(ImGuiCol.Text, ImGuiTheme.Warning);
             ImGui.TextWrapped(
                 this.L("hive.intro", "Tracks Hiveblood: syncs from Genesis Tree (+ Breach popups). Visit the tree once to calibrate."));
             ImGui.PopStyleColor();
@@ -407,8 +408,7 @@ namespace Hiveblood
             var hint = this.L("hive.drag_hint", "Drag to move. Disable dummy in settings when done.");
             var hintSize = ImGui.CalcTextSize(hint);
             var hintPos = new Vector2(pos.X, pos.Y - hintSize.Y - 6f);
-            fg.AddText(hintPos + Vector2.One, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.9f)), hint);
-            fg.AddText(hintPos, ImGuiHelper.Color(new Vector4(0.75f, 0.9f, 1f, 0.95f)), hint);
+            fg.AddLabel(hintPos, ImGuiHelper.Color(new Vector4(0.75f, 0.9f, 1f, 0.95f)), hint);
 
             ImGui.SetNextWindowPos(pos, ImGuiCond.Always);
             ImGui.SetNextWindowSize(new Vector2(blockWidth + 8f, blockHeight + 8f), ImGuiCond.Always);
@@ -416,7 +416,7 @@ namespace Hiveblood
             ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
             ImGui.PushStyleColor(ImGuiCol.WindowBg, Vector4.Zero);
 
-            if (!ImGui.Begin(
+            if (!UiWindow.Begin(
                     "###HivebloodPositionDummy",
                     ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove |
                     ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground))
@@ -533,8 +533,7 @@ namespace Hiveblood
             uint textColor,
             string text)
         {
-            draw.AddText(font, fontSize, pos + new Vector2(1f, 1f), shadowColor, text);
-            draw.AddText(font, fontSize, pos, textColor, text);
+            draw.AddLabel(fontSize, pos, textColor, text);
         }
 
         private void DrawStatusBlock()

@@ -1,5 +1,6 @@
 namespace StashUtility
 {
+    using GameHelper.Ui;
     using GameHelper;
     using GameHelper.Plugin;
     using GameHelper.RemoteEnums;
@@ -282,7 +283,7 @@ namespace StashUtility
             ImGui.SameLine();
             ImGui.Checkbox(T("normal", "Hide normal"), ref Settings.HideNormalWaystones);
             if (stashMaps + bagMaps > 0)
-                ImGui.TextColored(new Vector4(0.4f, 0.85f, 1f, 1f),
+                ImGui.TextColored(ImGuiTheme.Accent,
                     PluginText.F("stashutility.simple.matches", "Matched   Stash {0}/{1}     Bag {2}/{3}", stashHits, stashMaps, bagHits, bagMaps));
             else
                 ImGui.TextDisabled(T("empty", "Open a tab containing waystones to see matches."));
@@ -360,7 +361,7 @@ namespace StashUtility
                 Settings.BadModPatterns.Any(id => id is not ("MapPlayerRecoveryRate" or "MapPlayerMaximumResists" or
                     "MapPlayerTemporalChains" or "MapMonsterAdditionalProjectiles" or "MapMonsterDamageAsChaos" or "MapMonstersElementalPenetration" or
                     "MapSpreadBurningGround" or "MapMonsterStunAilmentThreshold")))
-                ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), T("advanced", "Additional expert rules are active."));
+                ImGui.TextColored(ImGuiTheme.Warning, T("advanced", "Additional expert rules are active."));
         }
 
         public override void DrawSettings()
@@ -525,6 +526,7 @@ namespace StashUtility
                     ImGui.InputText(PluginText.T("stashutility.debug.custom_root", "Custom Root Address (Hex)"), ref explorerRootAddressStr, 64);
                     ImGuiHelper.ToolTip(PluginText.T("stashutility.debug.custom_root_tooltip", "Leave empty to use gameUi.LeftPanel.Address as root."));
 
+                    ImGui.AlignTextToFramePadding();
                     ImGui.Text(PluginText.T("stashutility.debug.breadcrumbs", "Breadcrumbs:"));
                     ImGui.SameLine();
                     if (ImGui.Button(PluginText.T("stashutility.debug.root", "Root")))
@@ -535,6 +537,7 @@ namespace StashUtility
                     for (int i = 0; i < currentDebugPath.Count; i++)
                     {
                         ImGui.SameLine();
+                        ImGui.AlignTextToFramePadding();
                         ImGui.Text("->");
                         ImGui.SameLine();
                         if (ImGui.Button($"[{currentDebugPath[i]}]##path_{i}"))
@@ -575,11 +578,11 @@ namespace StashUtility
 
                     if (root == IntPtr.Zero)
                     {
-                        ImGui.TextColored(new Vector4(1, 0, 0, 1), PluginText.T("stashutility.debug.root_null", "Root address is null. (Game UI not loaded?)"));
+                        ImGui.TextColored(ImGuiTheme.Danger, PluginText.T("stashutility.debug.root_null", "Root address is null. (Game UI not loaded?)"));
                     }
                     else if (!pathValid)
                     {
-                        ImGui.TextColored(new Vector4(1, 0, 0, 1), PluginText.F("stashutility.debug.path_failed", "Path resolution failed at index step {0}.", failedIndex));
+                        ImGui.TextColored(ImGuiTheme.Danger, PluginText.F("stashutility.debug.path_failed", "Path resolution failed at index step {0}.", failedIndex));
                     }
                     else if (current != IntPtr.Zero)
                     {
@@ -587,7 +590,7 @@ namespace StashUtility
                         var stringId = ReadStdWString(off.StringIdPtr);
                         var isVis = UiElementBaseFuncs.IsVisibleChecker(off.Flags);
 
-                        ImGui.TextColored(new Vector4(0, 1, 0, 1), PluginText.T("stashutility.debug.path_success", "Path resolved successfully!"));
+                        ImGui.TextColored(ImGuiTheme.Success, PluginText.T("stashutility.debug.path_success", "Path resolved successfully!"));
                         ImGui.SameLine();
                         ImGui.SmallButton(PluginText.T("stashutility.debug.hover_active", "Hover me to highlight active node in game"));
                         if (ImGui.IsItemHovered())
@@ -626,11 +629,11 @@ namespace StashUtility
 
                                 if (childVis)
                                 {
-                                    ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0, 1, 0, 1));
+                                    ImGui.PushStyleColor(ImGuiCol.Text, ImGuiTheme.Success);
                                 }
                                 else
                                 {
-                                    ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.7f, 0.7f, 0.7f, 1));
+                                    ImGui.PushStyleColor(ImGuiCol.Text, ImGuiTheme.TextMuted);
                                 }
 
                                 if (ImGui.Selectable($"[{j}] Addr: 0x{childAddr.ToInt64():X} | ID: {childId}##child_{j}"))
@@ -751,7 +754,7 @@ namespace StashUtility
                     }
                     else
                     {
-                        ImGui.TextColored(new Vector4(1, 1, 0, 1), PluginText.T("stashutility.debug.hover_hint", "Hover over a waystone in your Stash Tab to inspect it."));
+                        ImGui.TextColored(ImGuiTheme.Warning, PluginText.T("stashutility.debug.hover_hint", "Hover over a waystone in your Stash Tab to inspect it."));
                     }
                 }
             }
@@ -1032,7 +1035,7 @@ namespace StashUtility
 
                         foreach (var kvp in categories)
                         {
-                            if (ImGui.BeginTabItem(kvp.Key))
+                            if (ImGui.BeginTabItem(PluginText.Title($"stashutility.jewel.{kvp.Key}", kvp.Key, kvp.Key)))
                             {
                                 string cat = kvp.Key;
                                 var allCatMods = Data.ModDatabase.AllJewelMods.Where(kvp.Value).ToList();
@@ -1058,9 +1061,9 @@ namespace StashUtility
                                     SaveSettings();
                                 }
 
-                                if (ImGui.Button($"+ Add New Profile Group##add_group_{cat}"))
+                                if (ImGui.Button($"{PluginText.T("stashutility.group.add", "+ Add New Profile Group")}##add_group_{cat}"))
                                 {
-                                    groupList.Add(new StashUtility.Models.JewelGroup { Name = $"Profile Group {groupList.Count + 1}", MinMatchCount = 2 });
+                                    groupList.Add(new StashUtility.Models.JewelGroup { Name = PluginText.F("stashutility.group.default_name", "Profile Group {0}", groupList.Count + 1), MinMatchCount = 2 });
                                     SaveSettings();
                                 }
                                 ImGui.Separator();
@@ -1070,14 +1073,14 @@ namespace StashUtility
                                     var group = groupList[gIdx];
                                     ImGui.PushID($"Group_{cat}_{group.Id}");
 
-                                    string groupHeaderName = string.IsNullOrWhiteSpace(group.Name) ? $"Group {gIdx + 1}" : group.Name;
-                                    if (ImGui.CollapsingHeader($"{groupHeaderName} (Min Match: {group.MinMatchCount})##header_{group.Id}", ImGuiTreeNodeFlags.DefaultOpen))
+                                    string groupHeaderName = string.IsNullOrWhiteSpace(group.Name) ? PluginText.F("stashutility.group.unnamed", "Group {0}", gIdx + 1) : group.Name;
+                                    if (ImGui.CollapsingHeader($"{groupHeaderName} ({PluginText.T("stashutility.group.min_match", "Min Match")}: {group.MinMatchCount})###header_{group.Id}", ImGuiTreeNodeFlags.DefaultOpen))
                                     {
                                         ImGui.Indent(10f);
 
                                         string nameBuf = group.Name ?? string.Empty;
                                         ImGui.SetNextItemWidth(180f);
-                                        if (ImGui.InputText($"Group Name##name_{group.Id}", ref nameBuf, 50))
+                                        if (ImGui.InputText($"{PluginText.T("stashutility.group.name", "Group Name")}##name_{group.Id}", ref nameBuf, 50))
                                         {
                                             group.Name = nameBuf;
                                             SaveSettings();
@@ -1086,7 +1089,7 @@ namespace StashUtility
                                         ImGui.SameLine();
                                         ImGui.SetNextItemWidth(140f);
                                         int minMatch = group.MinMatchCount;
-                                        if (ImGui.SliderInt($"Min Match##min_{group.Id}", ref minMatch, 1, 4))
+                                        if (ImGui.SliderInt($"{PluginText.T("stashutility.group.min_match", "Min Match")}##min_{group.Id}", ref minMatch, 1, 4))
                                         {
                                             group.MinMatchCount = minMatch;
                                             SaveSettings();
@@ -1095,7 +1098,7 @@ namespace StashUtility
                                         if (groupList.Count > 1)
                                         {
                                             ImGui.SameLine();
-                                            if (ImGui.Button($"Delete Group##del_{group.Id}"))
+                                            if (ImGui.Button($"{PluginText.T("stashutility.group.delete", "Delete Group")}##del_{group.Id}"))
                                             {
                                                 groupList.RemoveAt(gIdx);
                                                 SaveSettings();
@@ -1116,7 +1119,7 @@ namespace StashUtility
                                             : allCatMods.Where(m => m.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) || m.Id.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList();
 
                                         ImGui.SetNextItemWidth(220f);
-                                        if (ImGui.InputText($"Search Mod##search_{searchKey}", ref filter, 100))
+                                        if (ImGui.InputText($"{PluginText.T("stashutility.group.search", "Search Mod")}##search_{searchKey}", ref filter, 100))
                                         {
                                             jewelCategorySearchTerms[searchKey] = filter;
                                             jewelCategorySelectedIndices[searchKey] = 0;
@@ -1128,7 +1131,7 @@ namespace StashUtility
                                             string comboLabel = matchingMods[selIdx].Name;
 
                                             ImGui.SetNextItemWidth(450f);
-                                            if (ImGui.BeginCombo($"Select Mod##combo_{searchKey}", comboLabel))
+                                            if (ImGui.BeginCombo($"{PluginText.T("stashutility.group.select", "Select Mod")}##combo_{searchKey}", comboLabel))
                                             {
                                                 for (int i = 0; i < matchingMods.Count; i++)
                                                 {
@@ -1144,7 +1147,7 @@ namespace StashUtility
 
                                             ImGui.SameLine();
                                             var targetMod = matchingMods[selIdx];
-                                            if (ImGui.Button($"Add Mod##add_mod_{searchKey}"))
+                                            if (ImGui.Button($"{PluginText.T("stashutility.group.add_mod", "Add Mod")}##add_mod_{searchKey}"))
                                             {
                                                 if (!group.ModPatternIds.Contains(targetMod.Id))
                                                 {
@@ -1155,13 +1158,13 @@ namespace StashUtility
                                         }
 
                                         // Active Mods List inside Group
-                                        ImGui.TextColored(new Vector4(0.4f, 0.8f, 1f, 1f), $"Active Group Modifiers ({group.ModPatternIds.Count}):");
+                                        ImGui.TextColored(ImGuiTheme.Accent, PluginText.F("stashutility.group.active", "Active Group Modifiers ({0})", group.ModPatternIds.Count));
                                         ImGui.BeginChild($"ActiveGroupMods_{searchKey}", new Vector2(0, 160), ImGuiChildFlags.Borders);
 
                                         var activeGroupMods = allCatMods.Where(m => group.ModPatternIds.Contains(m.Id)).ToList();
                                         if (activeGroupMods.Count == 0)
                                         {
-                                            ImGui.TextDisabled("No modifiers added to this group profile yet.");
+                                            ImGui.TextDisabled(PluginText.T("stashutility.group.empty", "No modifiers added to this group profile yet."));
                                         }
                                         else
                                         {
@@ -1184,7 +1187,7 @@ namespace StashUtility
 
                                                     float reqRoll = group.ModRequiredMinRolls[mod.Id];
                                                     int intRoll = (int)reqRoll;
-                                                    if (ImGui.SliderInt($"Req. Min Roll##min_{mod.Id}", ref intRoll, (int)mod.MinRoll, (int)mod.MaxRoll))
+                                                    if (ImGui.SliderInt($"{PluginText.T("stashutility.group.min_roll", "Req. Min Roll")}##min_{mod.Id}", ref intRoll, (int)mod.MinRoll, (int)mod.MaxRoll))
                                                     {
                                                         group.ModRequiredMinRolls[mod.Id] = (float)intRoll;
                                                         SaveSettings();
@@ -2199,7 +2202,7 @@ namespace StashUtility
 
                         if (indexLabel >= 0)
                         {
-                            ImGui.GetForegroundDrawList().AddText(pos, ImGuiHelper.Color(color), $"{indexLabel}");
+                            ImGui.GetForegroundDrawList().AddLabel(pos, ImGuiHelper.Color(color), $"{indexLabel}");
                         }
                     }
                 }
@@ -3218,7 +3221,7 @@ namespace StashUtility
                     list[i] = val;
                 }
                 ImGui.SameLine();
-                if (ImGui.Button("Remove"))
+                if (ImGui.Button(PluginText.T("stashutility.common.remove", "Remove")))
                 {
                     toRemove = i;
                 }

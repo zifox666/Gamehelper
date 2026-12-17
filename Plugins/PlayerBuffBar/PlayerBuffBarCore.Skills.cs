@@ -4,6 +4,7 @@
 
 namespace PlayerBuffBar
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.IO;
@@ -164,7 +165,7 @@ namespace PlayerBuffBar
         {
             var end = pos + new Vector2(size);
             var border = cd.Available > 0 ? this.Settings.ActiveColor : new Vector4(1f, 0.32f, 0.24f, 1f);
-            draw.AddRectFilled(pos, end, ImGuiHelper.Color(new Vector4(0.04f, 0.05f, 0.08f, 0.9f)), 4f);
+            draw.AddRectFilled(pos, end, ImGuiHelper.Color(new Vector4(0.04f, 0.05f, 0.08f, 0.9f)));
             var timer = this.Settings.ShowDurations ? cd.NextUseSeconds : null;
             if (this.TryGetSkillIcon(cd.ActiveSkillsRow, out var uv0, out var uv1))
             {
@@ -201,7 +202,7 @@ namespace PlayerBuffBar
                 var bounds = ImGui.CalcTextSize(text);
                 var scale = MathF.Min(size * height / bounds.Y, (size - 5f) / bounds.X);
                 var origin = pos + new Vector2(size * 0.5f, size * center) - bounds * scale * 0.5f;
-                draw.AddText(ImGui.GetFont(), ImGui.GetFontSize() * scale, origin, ImGuiHelper.Color(color), text);
+                draw.AddLabel(ImGui.GetFontSize() * scale, origin, ImGuiHelper.Color(color), text);
             }
         }
     }

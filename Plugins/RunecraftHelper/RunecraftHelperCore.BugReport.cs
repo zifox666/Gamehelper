@@ -1,5 +1,6 @@
 namespace RunecraftHelper
 {
+    using GameHelper.Ui;
     using System;
     using System.Linq;
     using System.Collections.Generic;
@@ -97,16 +98,16 @@ namespace RunecraftHelper
 
             ImGui.SetNextWindowSize(new Vector2(760f, 560f), ImGuiCond.FirstUseEver);
             bool open = this.bugReportOpen;
-            if (ImGui.Begin("Monolith bug report###RunecraftBugReport", ref open))
+            if (UiWindow.Begin(this.Loc.Title("bug.window_title", "Monolith bug report", "RunecraftBugReport"), ref open))
             {
-                ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.82f, 0.32f, 1f));
-                ImGui.Text("Send this to Yokken");
+                ImGui.PushStyleColor(ImGuiCol.Text, ImGuiTheme.Gold);
+                ImGui.Text(this.L("bug.send_to", "Send this to Yokken"));
                 ImGui.PopStyleColor();
                 ImGui.TextWrapped(this.bugReportCopied
-                    ? "Already copied to your clipboard — just paste it. Nothing here identifies your account."
-                    : "Clipboard copy failed — select the text below and copy it manually.");
+                    ? this.L("bug.copied", "Already copied to your clipboard — just paste it. Nothing here identifies your account.")
+                    : this.L("bug.copy_failed", "Clipboard copy failed — select the text below and copy it manually."));
 
-                if (ImGui.Button("Copy to clipboard"))
+                if (ImGui.Button(this.L("bug.copy", "Copy to clipboard")))
                 {
                     try
                     {
@@ -120,11 +121,11 @@ namespace RunecraftHelper
                 }
 
                 ImGui.SameLine();
-                if (ImGui.Button("Refresh")) this.bugReportText = this.BuildBugReport(null);
+                if (ImGui.Button(this.L("bug.refresh", "Refresh"))) this.bugReportText = this.BuildBugReport(null);
                 ImGui.SameLine();
-                if (ImGui.Button("Close")) open = false;
+                if (ImGui.Button(this.L("bug.close", "Close"))) open = false;
                 ImGui.SameLine();
-                ImGui.TextDisabled($"{this.bugReportText.Length} chars");
+                ImGui.TextDisabled(this.LF("bug.chars", "{0} chars", this.bugReportText.Length));
 
                 ImGui.Separator();
                 var avail = ImGui.GetContentRegionAvail();

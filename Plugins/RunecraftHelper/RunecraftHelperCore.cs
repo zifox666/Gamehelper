@@ -1,5 +1,6 @@
 namespace RunecraftHelper
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.IO;
@@ -1449,7 +1450,7 @@ namespace RunecraftHelper
                 if (row.Priced)
                 {
                     uint color = this.PickColor(row.Total, median);
-                    drawList.AddRectFilled(at - bgPad, at + ts + bgPad, ColorPriceBg, 3f * k);
+                    drawList.AddPlate(at - bgPad, at + ts + bgPad, ColorPriceBg);
 
                     // Best PRICE: green frame. Drawn as an OUTER ring (offset beyond the gold box) so it never
                     // overlaps the locked-recipe gold frame -- when the best row IS the locked row you see green
@@ -1467,8 +1468,7 @@ namespace RunecraftHelper
                         drawList.AddRect(at - bgPad, at + ts + bgPad, ColorGold, 3f * k, ImDrawFlags.None, 2f * k);
                     }
 
-                    drawList.AddText(font, fontPx, at + new Vector2(1f, 1f), ColorShadow, text);
-                    drawList.AddText(font, fontPx, at, color, text);
+                    drawList.AddLabel(fontPx, at, color, text);
                 }
 
                 // Glow-rune label: this recipe places a watched / propagating rune on the monolith's gold
@@ -1479,7 +1479,7 @@ namespace RunecraftHelper
                 {
                     var rts = ImGui.CalcTextSize(row.Rune) * k;
                     var rat = new Vector2(at.X + ts.X + bgPad.X + (8f * k), y);
-                    drawList.AddRectFilled(rat - bgPad, rat + rts + bgPad, ColorPriceBg, 3f * k);
+                    drawList.AddPlate(rat - bgPad, rat + rts + bgPad, ColorPriceBg);
 
                     // Best rune: ring the NAME plate in the rune text's own colour, mirroring the green
                     // price ring. Green says "most valuable reward", amber says "strongest chain rune" —
@@ -1489,8 +1489,7 @@ namespace RunecraftHelper
                     else if (row.Locked && !row.Priced)
                         drawList.AddRect(rat - bgPad, rat + rts + bgPad, ColorGold, 3f * k, ImDrawFlags.None, 2f * k);
 
-                    drawList.AddText(font, fontPx, rat + new Vector2(1f, 1f), ColorShadow, row.Rune);
-                    drawList.AddText(font, fontPx, rat, row.RuneColor, row.Rune);
+                    drawList.AddLabel(fontPx, rat, row.RuneColor, row.Rune);
                 }
             }
         }

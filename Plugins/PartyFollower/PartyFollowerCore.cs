@@ -4,6 +4,7 @@
 
 namespace PartyFollower
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.Diagnostics.CodeAnalysis;
@@ -199,6 +200,7 @@ namespace PartyFollower
                 }
             }
 
+            ImGui.AlignTextToFramePadding();
             ImGui.Text(this.L("pf.toggle_key", "Toggle key"));
             ImGui.SameLine();
             ImGuiHelper.NonContinuousEnumComboBox("##PFToggleKey", ref this.Settings.ToggleKey);
@@ -249,7 +251,7 @@ namespace PartyFollower
             }
             else
             {
-                ImGui.TextColored(new Vector4(1f, 0.75f, 0.2f, 1f), this.L(
+                ImGui.TextColored(ImGuiTheme.Warning, this.L(
                     "pf.mouse.warning",
                     "Mouse mode moves the real cursor; the game window must be in the foreground."));
                 ImGui.SetNextItemWidth(200);
@@ -1020,8 +1022,8 @@ namespace PartyFollower
             var col = AgentColors[this.activePad % AgentColors.Length];
             var dl = ImGui.GetBackgroundDrawList();
             var pos = new Vector2(Core.Process.WindowArea.Width * 0.5f - 120f, 8f);
-            dl.AddRectFilled(pos - new Vector2(6, 3), pos + ImGui.CalcTextSize(text) + new Vector2(6, 3), 0xAA000000u, 4f);
-            dl.AddText(pos, col, text);
+            dl.AddPlate(pos - new Vector2(6, 3), pos + ImGui.CalcTextSize(text) + new Vector2(6, 3), 0xAA000000u);
+            dl.AddLabel(pos, col, text);
         }
 
         private void DrawKeyMappingSettings()
@@ -1040,11 +1042,12 @@ namespace PartyFollower
 
             if (this.pads.Pads.Count > 1)
             {
+                ImGui.AlignTextToFramePadding();
                 ImGui.Text(this.L("pf.keymap.switch_key", "Switch active pad"));
                 ImGui.SameLine();
                 ImGuiHelper.NonContinuousEnumComboBox("##PFSwitchPad", ref this.Settings.SwitchPadKey);
                 ImGui.SameLine();
-                ImGui.TextColored(new Vector4(0.4f, 1f, 0.4f, 1f), this.F("pf.keymap.active", "Active: {0}", this.PadLabel(this.activePad)));
+                ImGui.TextColored(ImGuiTheme.Success, this.F("pf.keymap.active", "Active: {0}", this.PadLabel(this.activePad)));
             }
 
             ImGui.Checkbox(this.PluginText.Label("pf.keymap.pause_follow", "Keyboard movement pauses auto-follow on that pad", "PFKmPause"), ref this.Settings.KeyMapPausesFollow);
@@ -1082,7 +1085,7 @@ namespace PartyFollower
                     ImGui.TableNextColumn();
                     if (this.capturingBinding == i)
                     {
-                        ImGui.TextColored(new Vector4(1f, 0.8f, 0.2f, 1f), this.L("pf.keymap.press_key", "Press a key... (Esc = cancel)"));
+                        ImGui.TextColored(ImGuiTheme.Warning, this.L("pf.keymap.press_key", "Press a key... (Esc = cancel)"));
                         if (KeyMapper.FirstKeyDown() is { } pressed)
                         {
                             if (pressed != VK.ESCAPE)
@@ -1185,7 +1188,7 @@ namespace PartyFollower
         {
             if (!VirtualPadManager.IsViGEmBusInstalled())
             {
-                ImGui.TextColored(new Vector4(1f, 0.35f, 0.35f, 1f), this.L("pf.vigem.missing", "ViGEmBus driver not installed."));
+                ImGui.TextColored(ImGuiTheme.Danger, this.L("pf.vigem.missing", "ViGEmBus driver not installed."));
                 ImGui.SameLine();
                 if (ImGui.SmallButton(this.L("pf.vigem.download", "[Download]")))
                 {
@@ -1198,7 +1201,7 @@ namespace PartyFollower
 
             if (!this.pads.IsReady)
             {
-                ImGui.TextColored(new Vector4(1f, 0.4f, 0.4f, 1f), this.F("pf.vigem.failed", "Virtual pad error: {0}", this.pads.Status));
+                ImGui.TextColored(ImGuiTheme.Danger, this.F("pf.vigem.failed", "Virtual pad error: {0}", this.pads.Status));
                 return;
             }
 
@@ -1223,7 +1226,7 @@ namespace PartyFollower
         private void DrawDebugWindow()
         {
             ImGui.SetNextWindowSize(new Vector2(520, 380), ImGuiCond.FirstUseEver);
-            if (ImGui.Begin(this.PluginText.Title("pf.debug.title", "PartyFollower Debug", "PFDebugWindow"), ref this.Settings.ShowDebugWindow))
+            if (UiWindow.Begin(this.PluginText.Title("pf.debug.title", "PartyFollower Debug", "PFDebugWindow"), ref this.Settings.ShowDebugWindow))
             {
                 ImGui.Text($"Leader: '{this.EffectiveLeaderName}'  Area: {Core.States.InGameStateObject.CurrentAreaInstance.AreaHash}");
                 if (!string.IsNullOrEmpty(this.globalStatus))
@@ -1333,6 +1336,7 @@ namespace PartyFollower
 
         private void DrawControlModeCombo()
         {
+            ImGui.AlignTextToFramePadding();
             ImGui.Text(this.L("pf.control_mode", "Control mode"));
             ImGui.SameLine();
             ImGui.SetNextItemWidth(220);

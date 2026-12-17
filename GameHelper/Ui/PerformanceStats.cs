@@ -9,6 +9,7 @@ namespace GameHelper.Ui
     using System.Numerics;
     using Coroutine;
     using CoroutineEvents;
+    using GameHelper.Localization;
     using ImGuiNET;
     using Utils;
 
@@ -53,7 +54,7 @@ namespace GameHelper.Ui
                         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
                     }
 
-                    ImGui.Begin("Perf Stats Window", ImGuiHelper.TransparentWindowFlags);
+                    UiWindow.Begin("Perf Stats Window", ImGuiHelper.TransparentWindowFlags, isPerformanceWindowHovered ? 0f : null);
 
                     if (isPerformanceWindowHovered)
                     {
@@ -69,33 +70,33 @@ namespace GameHelper.Ui
 
                     if (!Core.GHSettings.MinimumPerfStats)
                     {
-                        ImGui.Text("Performance Related Stats");
+                        ImGui.Text(OverlayLocalization.T("perf.title", "Performance"));
                         using (var proc = Process.GetCurrentProcess())
                         {
                             // The proc.PrivateMemorySize64 will returns the private memory usage in byte.
                             // Would like to Convert it to Megabyte? divide it by 2^20
-                            ImGui.Text($"Total Used Memory: {proc.PrivateMemorySize64 / (1024 * 1024)} (MB)");
+                            ImGui.Text(OverlayLocalization.F("perf.memory", "Memory: {0} MB", proc.PrivateMemorySize64 / (1024 * 1024)));
                         }
 
-                        ImGui.Text($"Total Event Coroutines: {CoroutineHandler.EventCount}");
-                        ImGui.Text($"Total Tick Coroutines: {CoroutineHandler.TickingCount}");
+                        ImGui.Text(OverlayLocalization.F("perf.event_coroutines", "Event coroutines: {0}", CoroutineHandler.EventCount));
+                        ImGui.Text(OverlayLocalization.F("perf.tick_coroutines", "Tick coroutines: {0}", CoroutineHandler.TickingCount));
                     }
 
                     var cAI = Core.States.InGameStateObject.CurrentAreaInstance;
-                    ImGui.Text($"Total Entities: {cAI.AwakeEntities.Count}");
+                    ImGui.Text(OverlayLocalization.F("perf.entities", "Entities: {0}", cAI.AwakeEntities.Count));
                     if (Core.GHSettings.DisableAllCounters == false)
                     {
-                        ImGui.Text($"Awake Entities: {cAI.NetworkBubbleEntityCount}");
-                        ImGui.Text($"Useless Awake:  {cAI.UselessAwakeEntities}");
+                        ImGui.Text(OverlayLocalization.F("perf.awake", "Awake: {0}", cAI.NetworkBubbleEntityCount));
+                        ImGui.Text(OverlayLocalization.F("perf.useless", "Useless awake: {0}", cAI.UselessAwakeEntities));
                     }
 
                     var fps = ImGui.GetIO().Framerate;
-                    ImGui.Text($"FPS: {fps}");
+                    ImGui.Text($"FPS: {fps:0}");
 
                     if (!Core.GHSettings.MinimumPerfStats)
                     {
                         ImGui.NewLine();
-                        ImGui.Text($"==Average of last {(int)(1440 / fps)} seconds==");
+                        ImGui.Text(OverlayLocalization.F("perf.average", "Average of last {0} s", (int)(1440 / fps)));
                         for (var i = 0; i < Core.CoroutinesRegistrar.Count; i++)
                         {
                             var coroutine = Core.CoroutinesRegistrar[i];

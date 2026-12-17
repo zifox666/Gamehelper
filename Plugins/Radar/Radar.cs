@@ -4,6 +4,7 @@
 
 namespace Radar
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Concurrent;
     using System.Collections.Generic;
@@ -367,7 +368,7 @@ namespace Radar
             {
                 ImGui.SetNextWindowPos(largeMap.Center, ImGuiCond.Appearing);
                 ImGui.SetNextWindowSize(new Vector2(400f), ImGuiCond.Appearing);
-                ImGui.Begin(this.PluginText.Title("window.large_map_culling", "Large Map Culling Window", "RadarLargeMapCullingWindow"));
+                UiWindow.Begin(this.PluginText.Title("window.large_map_culling", "Large Map Culling Window", "RadarLargeMapCullingWindow"));
                 ImGui.TextWrapped(this.PluginText.T("window.large_map_culling.help", "This is a culling window for the large map icons. " +
                                   "Any large map icons outside of this window will be hidden automatically. " +
                                   "Feel free to change the position/size of this window. " +
@@ -483,9 +484,8 @@ namespace Radar
                 Helper.Scale = largeMapModifiedZoom;
                 ImGui.SetNextWindowPos(this.Settings.CullWindowPos);
                 ImGui.SetNextWindowSize(this.Settings.CullWindowSize);
-                ImGui.SetNextWindowBgAlpha(0f);
                 ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
-                ImGui.Begin(this.PluginText.Title("window.large_map_culling", "Large Map Culling Window", "RadarLargeMapCullingWindow"), ImGuiHelper.TransparentWindowFlags);
+                UiWindow.Begin(this.PluginText.Title("window.large_map_culling", "Large Map Culling Window", "RadarLargeMapCullingWindow"), ImGuiHelper.TransparentWindowFlags, 0f);
                 ImGui.PopStyleVar();
                 this.DrawLargeMap(largeMapRealCenter, trackingPos, trackingHeight);
                 this.DrawTgtFiles(largeMapRealCenter, trackingPos, trackingHeight);
@@ -513,9 +513,8 @@ namespace Radar
                 miniMapCenter.X += MiniMapXBias + this.Settings.MiniMapXOffset;
                 ImGui.SetNextWindowPos(miniMap.Position);
                 ImGui.SetNextWindowSize(miniMap.Size);
-                ImGui.SetNextWindowBgAlpha(0f);
                 ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
-                ImGui.Begin("###minimapRadar", ImGuiHelper.TransparentWindowFlags);
+                UiWindow.Begin("###minimapRadar", ImGuiHelper.TransparentWindowFlags, 0f);
                 ImGui.PopStyleVar();
                 this.DrawLargeMap(miniMapCenter, trackingPos, trackingHeight, true);
                 this.DrawTgtFiles(miniMapCenter, trackingPos, trackingHeight, true);
@@ -712,18 +711,13 @@ namespace Radar
 
                 if (drawBackground)
                 {
-                    fgDraw.AddRectFilled(
+                    fgDraw.AddPlate(
                         textMin,
                         textMax,
                         ImGuiHelper.Color(0, 0, 0, 200));
                 }
 
-                fgDraw.AddText(
-                    ImGui.GetFont(),
-                    ImGui.GetFontSize(),
-                    textMin,
-                    col,
-                    text);
+                fgDraw.AddLabel(textMin, col, text.ToString());
             }
 
             if (this.isAddNewPOIHeaderOpened)
@@ -1248,9 +1242,9 @@ namespace Radar
                             if (this.Settings.ShowPlayersNames && entityValue.TryGetComponent<Player>(out var playerComp))
                             {
                                 var pNameSizeH = this.GetTextHalfSize(playerComp.Name);
-                                fgDraw.AddRectFilled(screenPos - pNameSizeH, screenPos + pNameSizeH,
+                                fgDraw.AddPlate(screenPos - pNameSizeH, screenPos + pNameSizeH,
                                     ImGuiHelper.Color(0, 0, 0, 200));
-                                fgDraw.AddText(ImGui.GetFont(), ImGui.GetFontSize(), screenPos - pNameSizeH,
+                                fgDraw.AddLabel(screenPos - pNameSizeH,
                                     ImGuiHelper.Color(255, 128, 128, 255), playerComp.Name);
                             }
                             else
@@ -1480,7 +1474,7 @@ namespace Radar
                                     var textPos = new Vector2(
                                         screenPos.X + iconHalfWidth + 2f + this.Settings.RunestoneSocketOffsetX,
                                         screenPos.Y - textHalf.Y + this.Settings.RunestoneSocketOffsetY);
-                                    fgDraw.AddText(ImGui.GetFont(), fontSize, textPos,
+                                    fgDraw.AddLabel(fontSize, textPos,
                                         textColor, socketText);
                                 }
                             }
@@ -2742,10 +2736,10 @@ namespace Radar
 
             var displayName = path.AsSpan(lastIndex, path.Length - lastIndex);
             var pNameSizeH = ImGui.CalcTextSize(displayName) / 2;
-            fgDraw.AddRectFilled(pos - pNameSizeH, pos + pNameSizeH,
+            fgDraw.AddPlate(pos - pNameSizeH, pos + pNameSizeH,
                 ImGuiHelper.Color(0, 0, 0, 200));
-            fgDraw.AddText(ImGui.GetFont(), ImGui.GetFontSize(), pos - pNameSizeH,
-                ImGuiHelper.Color(255, 128, 128, 255), displayName);
+            fgDraw.AddLabel(pos - pNameSizeH,
+                ImGuiHelper.Color(255, 128, 128, 255), displayName.ToString());
 
         }
 

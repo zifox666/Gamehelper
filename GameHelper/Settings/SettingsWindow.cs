@@ -26,10 +26,14 @@ namespace GameHelper.Settings
     /// </summary>
     internal static class SettingsWindow
     {
-        private static Vector4 color = new(1f, 1f, 0f, 1f);
         private static bool isOverlayRunningLocal = true;
         private static bool isSettingsWindowVisible = true;
         private const string GeneralPageId = "core:general";
+        private const string ControlsPageId = "core:controls";
+        private const string ToolsPageId = "core:tools";
+        private const string FiltersPageId = "core:filters";
+        private const string AdvancedPageId = "core:advanced";
+        private const string AboutPageId = "core:about";
         private const string PluginManagerPageId = "core:plugins";
         private static string selectedSettingsPage = PluginManagerPageId;
         private static string pluginReloadStatus = string.Empty;
@@ -65,23 +69,59 @@ namespace GameHelper.Settings
                 UiRenderPriority.CoreWindows));
         }
 
-        private static void DrawManuBar()
+        /// <summary>
+        ///     Draws the title bar: brand, version and the hide/close buttons.
+        /// </summary>
+        private static void DrawTitleBar()
         {
-            if (!ImGui.BeginMenuBar())
+            var draw = ImGui.GetWindowDrawList();
+            var min = ImGui.GetWindowPos();
+            var width = ImGui.GetWindowWidth();
+            var height = MathF.Round(UiFonts.BodySize * 2.4f);
+            var pad = ImGui.GetStyle().WindowPadding.X;
+
+            UiFonts.Push(UiFont.Headline);
+            var mark = MathF.Round(ImGui.GetFontSize() * 0.7f);
+            var markMin = new Vector2(min.X + pad, min.Y + MathF.Round((height - mark) * 0.5f));
+            UiWindow.DrawSurface(
+                draw, markMin, markMin + new Vector2(mark), ImGuiTheme.SectionBg, ImGuiTheme.Accent, mark * 0.35f);
+
+            var pen = new Vector2(markMin.X + mark + 10f, min.Y + MathF.Round((height - ImGui.GetFontSize()) * 0.5f));
+            draw.AddText(pen, ImGui.GetColorU32(ImGuiTheme.TextBright), "GAME");
+            pen.X += ImGui.CalcTextSize("GAME").X;
+            draw.AddText(pen, ImGui.GetColorU32(ImGuiTheme.Accent), "HELPER");
+            pen.X += ImGui.CalcTextSize("HELPER").X + 12f;
+            var baseline = pen.Y + ImGui.GetFontSize();
+            UiFonts.Pop();
+
+            UiFonts.Push(UiFont.Mono);
+            draw.AddText(
+                new Vector2(pen.X, baseline - (ImGui.GetFontSize() * 1.12f)),
+                ImGui.GetColorU32(ImGuiTheme.TextMuted),
+                Core.GetVersion());
+            UiFonts.Pop();
+
+            var button = MathF.Round(UiFonts.BodySize * 1.5f);
+            var buttonTop = min.Y + MathF.Round((height - button) * 0.5f);
+            ImGui.SetCursorScreenPos(new Vector2(min.X + width - pad - button, buttonTop));
+            if (DrawTitleButton("Close", button, true))
             {
-                return;
+                isOverlayRunningLocal = false;
             }
 
-            ImGui.PushStyleColor(ImGuiCol.Text, ImGuiTheme.TextMuted);
-            ImGui.Text($"GameHelper {Core.GetVersion()}");
-            ImGui.PopStyleColor();
-            ImGui.SameLine();
-            ImGui.TextDisabled("|");
-            ImGui.SameLine();
-            ImGui.TextDisabled(L.F("settings.menu.hide_show", "Hide/show menu: {0}", Core.GHSettings.MainMenuHotKey));
+            ImGui.SetCursorScreenPos(new Vector2(min.X + width - pad - (button * 2f) - 4f, buttonTop));
+            if (DrawTitleButton("Hide", button, false))
+            {
+                HideSettingsWindow();
+            }
+
+            ImGuiHelper.ToolTip(L.F(
+                "settings.window.hide",
+                "Hide settings window ({0})",
+                Core.GHSettings.MainMenuHotKey));
 
 #if DEBUG
-            ImGui.SameLine();
+            ImGui.SetCursorScreenPos(new Vector2(min.X + width - pad - (button * 2f) - 180f, buttonTop));
             ImGui.Checkbox(L.Label("settings.debug.imgui_demo", "ImGui Demo", "ImGuiDemo"), ref showImGuiDemo);
             if (showImGuiDemo)
             {
@@ -89,7 +129,42 @@ namespace GameHelper.Settings
             }
 #endif
 
-            ImGui.EndMenuBar();
+            draw.AddLine(
+                new Vector2(min.X + 1f, min.Y + height),
+                new Vector2(min.X + width - 1f, min.Y + height),
+                ImGui.GetColorU32(ImGuiCol.Separator));
+            ImGui.SetCursorScreenPos(new Vector2(min.X + pad, min.Y + height + 8f));
+        }
+
+        private static bool DrawTitleButton(string id, float size, bool close)
+        {
+            var min = ImGui.GetCursorScreenPos();
+            var clicked = ImGui.InvisibleButton(id, new Vector2(size));
+            var hovered = ImGui.IsItemHovered();
+            var draw = ImGui.GetWindowDrawList();
+            if (hovered)
+            {
+                draw.AddRectFilled(
+                    min,
+                    min + new Vector2(size),
+                    ImGui.GetColorU32(close ? ImGuiTheme.Hex(0x7F2628) : ImGuiTheme.Hex(0x1F3138)));
+            }
+
+            var ink = ImGui.GetColorU32(hovered ? ImGuiTheme.TextBright : ImGuiTheme.TextMuted);
+            var center = min + new Vector2(MathF.Round(size * 0.5f));
+            var arm = MathF.Round(size * 0.2f);
+            if (close)
+            {
+                draw.AddLine(center - new Vector2(arm), center + new Vector2(arm), ink, 1.5f);
+                draw.AddLine(center + new Vector2(arm, -arm), center + new Vector2(-arm, arm), ink, 1.5f);
+            }
+            else
+            {
+                draw.AddRectFilled(
+                    center + new Vector2(-arm, arm - 1f), center + new Vector2(arm + 1f, arm + 0.5f), ink);
+            }
+
+            return clicked;
         }
 
         private static void DrawSettingsLayout()
@@ -98,17 +173,26 @@ namespace GameHelper.Settings
             EnsureSelectedSettingsPage(enabledPlugins);
 
             var availableWidth = ImGui.GetContentRegionAvail().X;
-            var sidebarWidth = Math.Clamp(availableWidth * 0.24f, 190f, 280f);
+            var sidebarWidth = Math.Clamp(availableWidth * 0.22f, UiFonts.BodySize * 10f, UiFonts.BodySize * 14f);
 
-            if (ImGui.BeginChild("SettingsSidebar", new Vector2(sidebarWidth, 0), ImGuiChildFlags.Borders))
+            ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
+            if (ImGui.BeginChild("SettingsSidebar", new Vector2(sidebarWidth, 0)))
             {
                 DrawSettingsNavigation(enabledPlugins);
             }
 
             ImGui.EndChild();
-            ImGui.SameLine();
+            ImGui.PopStyleVar();
 
-            if (ImGui.BeginChild("SettingsContent", Vector2.Zero, ImGuiChildFlags.Borders))
+            ImGui.SameLine(0f, 8f);
+            var top = ImGui.GetCursorScreenPos();
+            ImGui.GetWindowDrawList().AddLine(
+                top - new Vector2(0f, 8f),
+                top + new Vector2(0f, ImGui.GetContentRegionAvail().Y),
+                ImGui.GetColorU32(ImGuiCol.Separator));
+            ImGui.SetCursorScreenPos(top + new Vector2(14f, 0f));
+
+            if (ImGui.BeginChild("SettingsContent"))
             {
                 DrawSelectedSettingsPage(enabledPlugins);
             }
@@ -121,21 +205,17 @@ namespace GameHelper.Settings
         /// </summary>
         private static void DrawSettingsNavigation(IReadOnlyCollection<PluginContainer> enabledPlugins)
         {
-            ImGui.PushStyleColor(ImGuiCol.Text, ImGuiTheme.TextMuted);
-            ImGui.Text(L.T("settings.navigation.core", "Core"));
-            ImGui.PopStyleColor();
+            DrawNavigationGroup(L.T("settings.navigation.core", "Core"));
+            foreach (var pageId in CorePages)
+            {
+                DrawNavigationItem(pageId, CorePageTitle(pageId));
+            }
 
-            DrawNavigationItem(GeneralPageId, L.T("settings.tabs.general", "General"));
-            DrawNavigationItem(PluginManagerPageId, L.T("settings.tabs.plugins", "Plugins"));
-
-            ImGui.Separator();
-            ImGui.Spacing();
-            ImGui.PushStyleColor(ImGuiCol.Text, ImGuiTheme.TextMuted);
-            ImGui.Text(L.T("settings.navigation.plugin_settings", "Plugin Settings"));
-            ImGui.PopStyleColor();
-
+            ImGui.Dummy(new Vector2(0f, 10f));
+            DrawNavigationGroup(L.T("settings.navigation.plugin_settings", "Plugin Settings"));
             if (enabledPlugins.Count == 0)
             {
+                ImGui.SetCursorPosX(14f);
                 ImGui.TextDisabled(L.T("settings.navigation.no_enabled_plugins", "No enabled plugins"));
                 return;
             }
@@ -146,59 +226,144 @@ namespace GameHelper.Settings
             }
         }
 
+        private static readonly string[] CorePages =
+        {
+            GeneralPageId, PluginManagerPageId, ControlsPageId, ToolsPageId, FiltersPageId, AdvancedPageId, AboutPageId,
+        };
+
+        private static string CorePageTitle(string pageId) => pageId switch
+        {
+            ControlsPageId => L.T("settings.controls.title", "Controls & Display"),
+            ToolsPageId => L.T("settings.tools.title", "Misc Tools"),
+            FiltersPageId => L.T("settings.filters.title", "Filters & Tracking"),
+            AdvancedPageId => L.T("settings.advanced.title", "Advanced"),
+            AboutPageId => L.T("settings.about.title", "About"),
+            PluginManagerPageId => L.T("settings.tabs.plugins", "Plugins"),
+            _ => L.T("settings.tabs.general", "General"),
+        };
+
+        private static void DrawNavigationGroup(string label)
+        {
+            UiFonts.Push(UiFont.Detail);
+            ImGui.SetCursorPos(new Vector2(6f, ImGui.GetCursorPosY() + 2f));
+            ImGui.TextDisabled(label);
+            UiFonts.Pop();
+            ImGui.Dummy(new Vector2(0f, 4f));
+        }
+
         private static void DrawNavigationItem(string pageId, string label)
         {
             var selected = selectedSettingsPage == pageId;
-            if (selected)
-            {
-                ImGui.PushStyleColor(ImGuiCol.Header, ImGuiTheme.AccentMuted);
-                ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.98f, 0.99f, 1f, 1f));
-            }
-
-            if (ImGui.Selectable($"{label}##nav_{pageId}", selected))
+            var min = ImGui.GetCursorScreenPos();
+            var size = new Vector2(ImGui.GetContentRegionAvail().X, MathF.Round(UiFonts.BodySize * 1.6f));
+            if (ImGui.InvisibleButton($"nav_{pageId}", size))
             {
                 selectedSettingsPage = pageId;
             }
 
+            var hovered = ImGui.IsItemHovered();
+            var draw = ImGui.GetWindowDrawList();
+            if (selected || hovered)
+            {
+                draw.AddRectFilled(
+                    min,
+                    min + size,
+                    ImGui.GetColorU32(selected ? ImGuiTheme.Hex(0x355866, 0.45f) : ImGuiTheme.Hex(0x131C1F)));
+            }
+
             if (selected)
             {
-                ImGui.PopStyleColor(2);
+                var accent = ImGuiTheme.Accent;
+                draw.AddRectFilled(min, min + new Vector2(5f, size.Y), ImGui.GetColorU32(accent with { W = 0.3f }));
+                draw.AddRectFilled(min, min + new Vector2(1.5f, size.Y), ImGui.GetColorU32(accent));
             }
+
+            draw.PushClipRect(min, min + size, true);
+            draw.AddText(
+                min + new Vector2(14f, MathF.Round((size.Y - ImGui.GetFontSize()) * 0.5f)),
+                ImGui.GetColorU32(selected || hovered ? ImGuiTheme.TextBright : ImGuiTheme.Text),
+                label);
+            draw.PopClipRect();
+        }
+
+        private static void DrawPageTitle(string title, string? detail = null)
+        {
+            UiFonts.Push(UiFont.Headline);
+            ImGui.PushStyleColor(ImGuiCol.Text, ImGuiTheme.TextBright);
+            ImGui.TextUnformatted(title);
+            ImGui.PopStyleColor();
+            UiFonts.Pop();
+            if (!string.IsNullOrWhiteSpace(detail))
+            {
+                ImGuiHelper.ToolTip(detail);
+            }
+
+            ImGui.Dummy(new Vector2(0f, 2f));
         }
 
         private static void DrawSelectedSettingsPage(IReadOnlyCollection<PluginContainer> enabledPlugins)
         {
-            if (selectedSettingsPage == GeneralPageId)
-            {
-                DrawCoreSettings();
-                return;
-            }
-
-            if (selectedSettingsPage == PluginManagerPageId)
-            {
-                DrawPluginManager();
-                return;
-            }
-
             var selectedPlugin = enabledPlugins.FirstOrDefault(
                 container => selectedSettingsPage == PluginPageId(container.Name));
             if (selectedPlugin != null)
             {
-                var description = selectedPlugin.Plugin.GetDescription();
-                ImGuiTheme.SectionHeader(
-                    selectedPlugin.Name,
-                    string.IsNullOrWhiteSpace(description) ? null : description);
+                DrawPageTitle(selectedPlugin.Name, selectedPlugin.Plugin.GetDescription());
                 selectedPlugin.Plugin.DrawSettings();
                 return;
             }
 
-            selectedSettingsPage = PluginManagerPageId;
-            DrawPluginManager();
+            if (!CorePages.Contains(selectedSettingsPage))
+            {
+                selectedSettingsPage = PluginManagerPageId;
+            }
+
+            DrawPageTitle(CorePageTitle(selectedSettingsPage));
+            switch (selectedSettingsPage)
+            {
+                case GeneralPageId:
+                    DrawGeneralPage();
+                    break;
+                case ControlsPageId:
+                    DrawInputConfigWidget();
+                    DrawNearbyWidget();
+                    ChangeFontWidget();
+                    break;
+                case ToolsPageId:
+                    DrawToolsConfig();
+                    break;
+                case FiltersPageId:
+                    DrawPoiWidget();
+                    DrawMonstersToIgnore();
+                    DrawNPCWidget();
+                    DrawMiscObjWidget();
+                    break;
+                case AdvancedPageId:
+                    DrawMiscConfig();
+                    DrawReloadPluginWidget();
+                    break;
+                case AboutPageId:
+                    DrawAboutPage();
+                    break;
+                default:
+                    DrawPluginManager();
+                    break;
+            }
+        }
+
+        /// <summary>
+        ///     Starts a form row: label on the left, the next widget fills the column on the right.
+        /// </summary>
+        private static void Field(string label, float widgetEm = 18f)
+        {
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted(label);
+            ImGui.SameLine(MathF.Max(UiFonts.BodySize * 11f, ImGui.CalcTextSize(label).X + 16f));
+            ImGui.SetNextItemWidth(MathF.Min(ImGui.GetContentRegionAvail().X, UiFonts.BodySize * widgetEm));
         }
 
         private static void EnsureSelectedSettingsPage(IReadOnlyCollection<PluginContainer> enabledPlugins)
         {
-            if (selectedSettingsPage == GeneralPageId || selectedSettingsPage == PluginManagerPageId)
+            if (CorePages.Contains(selectedSettingsPage))
             {
                 return;
             }
@@ -210,50 +375,6 @@ namespace GameHelper.Settings
         }
 
         private static string PluginPageId(string pluginName) => $"plugin:{pluginName}";
-
-        private static bool DrawTitleBarHideButton()
-        {
-            var style = ImGui.GetStyle();
-            var windowPosition = ImGui.GetWindowPos();
-            var windowSize = ImGui.GetWindowSize();
-            var titleBarHeight = ImGui.GetFrameHeight();
-            var buttonSize = ImGui.GetFontSize();
-            var buttonTop = windowPosition.Y + ((titleBarHeight - buttonSize) / 2f);
-
-            // ImGui places its close button against the right frame padding. Reserve that
-            // slot and put the hide button immediately to its left.
-            var closeButtonRight = windowPosition.X + windowSize.X - style.FramePadding.X;
-            var buttonMax = new Vector2(
-                closeButtonRight - buttonSize - style.ItemInnerSpacing.X,
-                buttonTop + buttonSize);
-            var buttonMin = new Vector2(buttonMax.X - buttonSize, buttonTop);
-            var hovered = ImGui.IsMouseHoveringRect(buttonMin, buttonMax, false);
-            // The foreground list is submitted after ImGui's native title-bar geometry,
-            // ensuring the custom glyph cannot be clipped or painted over by the window.
-            var drawList = ImGui.GetForegroundDrawList();
-
-            if (hovered)
-            {
-                drawList.AddRectFilled(
-                    buttonMin,
-                    buttonMax,
-                    ImGui.GetColorU32(ImGuiCol.ButtonHovered),
-                    style.FrameRounding);
-                ImGui.SetTooltip(L.F(
-                    "settings.window.hide",
-                    "Hide settings window ({0})",
-                    Core.GHSettings.MainMenuHotKey));
-            }
-
-            var lineY = buttonMin.Y + (buttonSize * 0.7f);
-            drawList.AddLine(
-                new Vector2(buttonMin.X + (buttonSize * 0.2f), lineY),
-                new Vector2(buttonMax.X - (buttonSize * 0.2f), lineY),
-                ImGui.GetColorU32(ImGuiCol.Text),
-                2f);
-
-            return hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left);
-        }
 
         private static void HideSettingsWindow()
         {
@@ -268,28 +389,23 @@ namespace GameHelper.Settings
         /// </summary>
         private static void DrawPluginManager()
         {
-            ImGuiTheme.SectionHeader(
-                L.T("settings.plugin.title", "Plugin Management"),
-                L.T(
-                    "settings.plugin.subtitle",
-                    "Enable or disable plugins. Enabled plugins get their own settings page. Changes are saved automatically."));
-
             var enabledCount = PManager.Plugins.Count(p => p.Metadata.Enable);
+            ImGui.AlignTextToFramePadding();
             ImGui.TextDisabled(L.F("settings.plugin.active_count", "Active: {0} / {1}", enabledCount, PManager.Plugins.Count));
             ImGui.SameLine();
-            if (ImGui.SmallButton(L.Label("settings.plugin.enable_all", "Enable all", "EnableAllPlugins")))
+            if (ImGui.Button(L.Label("settings.plugin.enable_all", "Enable all", "EnableAllPlugins")))
             {
                 SetAllPlugins(true);
             }
 
             ImGui.SameLine();
-            if (ImGui.SmallButton(L.Label("settings.plugin.disable_all", "Disable all", "DisableAllPlugins")))
+            if (ImGui.Button(L.Label("settings.plugin.disable_all", "Disable all", "DisableAllPlugins")))
             {
                 SetAllPlugins(false);
             }
 
             ImGui.SameLine();
-            if (ImGui.SmallButton(L.Label("settings.plugin.reload_all", "Reload all plugins", "ReloadAllPlugins")))
+            if (ImGui.Button(L.Label("settings.plugin.reload_all", "Reload all plugins", "ReloadAllPlugins")))
             {
                 ReloadAllPlugins();
             }
@@ -307,7 +423,7 @@ namespace GameHelper.Settings
             if (!ImGui.BeginTable(
                 "pluginTable",
                 4,
-                ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersOuter | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.ScrollY,
+                ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.BordersOuterH | ImGuiTableFlags.ScrollY,
                 new Vector2(0, 0)))
             {
                 return;
@@ -315,8 +431,9 @@ namespace GameHelper.Settings
 
             ImGui.TableSetupColumn(L.T("settings.plugin.column.plugin", "Plugin"), ImGuiTableColumnFlags.WidthStretch, 0.45f);
             ImGui.TableSetupColumn(L.T("settings.plugin.column.description", "Description"), ImGuiTableColumnFlags.WidthStretch, 1.0f);
-            ImGui.TableSetupColumn(L.T("settings.plugin.column.status", "Status"), ImGuiTableColumnFlags.WidthFixed, 70f);
-            ImGui.TableSetupColumn(L.T("settings.plugin.column.enable", "Enable"), ImGuiTableColumnFlags.WidthFixed, 60f);
+            ImGui.TableSetupColumn(L.T("settings.plugin.column.status", "Status"), ImGuiTableColumnFlags.WidthFixed, UiFonts.BodySize * 4f);
+            ImGui.TableSetupColumn(L.T("settings.plugin.column.enable", "Enable"), ImGuiTableColumnFlags.WidthFixed, UiFonts.BodySize * 3f);
+            ImGui.TableSetupScrollFreeze(0, 1);
             ImGui.TableHeadersRow();
 
             foreach (var container in PManager.Plugins)
@@ -401,10 +518,7 @@ namespace GameHelper.Settings
             }
         }
 
-        /// <summary>
-        ///     Draws the currently selected settings on ImGui.
-        /// </summary>
-        private static void DrawCoreSettings()
+        private static void DrawGeneralPage()
         {
             ImGuiTheme.SectionHeader(
                 L.T("settings.status.title", "Status"),
@@ -412,56 +526,41 @@ namespace GameHelper.Settings
                     "settings.status.subtitle",
                     "All settings (including plugins) are saved automatically when you close the overlay or hide it via {0}.",
                     Core.GHSettings.MainMenuHotKey));
-            ImGui.Text(L.T("settings.status.current_game_state", "Current Game State:"));
-            ImGui.SameLine();
-            ImGui.PushStyleColor(ImGuiCol.Text, ImGuiTheme.Accent);
-            ImGui.Text($"{Core.States.GameCurrentState}");
-            ImGui.PopStyleColor();
-            ImGui.InputText(L.Label("settings.status.party_leader_name", "Party Leader Name", "PartyLeaderName"), ref Core.GHSettings.LeaderName, 200);
+            Field(L.T("settings.status.current_game_state", "Current Game State:").TrimEnd(':', '：', ' '));
+            ImGui.TextColored(ImGuiTheme.Accent, $"{Core.States.GameCurrentState}");
+            Field(L.T("settings.status.party_leader_name", "Party Leader Name"));
+            ImGui.InputText("##PartyLeaderName", ref Core.GHSettings.LeaderName, 200);
 
             ImGuiTheme.SectionHeader(L.T("settings.language.title", "Language"));
             DrawUiLanguageWidget();
+        }
 
-            ImGuiTheme.SectionHeader(L.T("settings.controls.title", "Controls & Display"));
-            DrawInputConfigWidget();
-            DrawNearbyWidget();
-            DrawToolsConfig();
-
-            ImGuiTheme.SectionHeader(
-                L.T("settings.filters.title", "Filters & Tracking"),
-                L.T("settings.filters.subtitle", "Advanced entity filters. Change zone or restart after edits."));
-            DrawPoiWidget();
-            DrawMonstersToIgnore();
-            DrawNPCWidget();
-            DrawMiscObjWidget();
-
-            ImGuiTheme.SectionHeader(L.T("settings.advanced.title", "Advanced"));
-            DrawMiscConfig();
-            ChangeFontWidget();
-            DrawReloadPluginWidget();
-
-            ImGuiTheme.SectionHeader(L.T("settings.about.title", "About"));
+        private static void DrawAboutPage()
+        {
             ImGui.PushTextWrapPos(ImGui.GetContentRegionAvail().X);
-            ImGui.TextColored(color, L.T("settings.about.scam", "This is free software, if you purchased a copy you have been scammed"));
-            ImGui.TextColored(color, L.T("settings.about.version", "For PoE2 1.0.0c"));
-            ImGui.TextColored(color, L.T("settings.about.zero_day", "Zero Day developer is Kronos"));
-            ImGui.TextColored(color, L.T("settings.about.offset", "Offset updater is Arsenic, Nabeora, Lafko"));
-            ImGui.TextColored(color, L.T("settings.about.discord", "Official GameHelper2 Discord is https://discord.gg/864GyuM5S"));
-            ImGui.NewLine();
-            ImGui.TextColored(
-                Vector4.One,
+            ImGui.PushStyleColor(ImGuiCol.Text, ImGuiTheme.Warning);
+            ImGui.TextWrapped(L.T("settings.about.scam", "This is free software, if you purchased a copy you have been scammed"));
+            ImGui.PopStyleColor();
+            ImGui.Spacing();
+            ImGui.TextWrapped(L.T("settings.about.version", "For PoE2 1.0.0c"));
+            ImGui.TextWrapped(L.T("settings.about.zero_day", "Zero Day developer is Kronos"));
+            ImGui.TextWrapped(L.T("settings.about.offset", "Offset updater is Arsenic, Nabeora, Lafko"));
+            ImGui.TextWrapped(L.T("settings.about.discord", "Official GameHelper2 Discord is https://discord.gg/864GyuM5S"));
+            ImGui.Spacing();
+            ImGui.PushStyleColor(ImGuiCol.Text, ImGuiTheme.TextMuted);
+            ImGui.TextWrapped(
                 L.T(
                     "settings.about.disclaimer",
                     "Developer of this software is not responsible for any loss that may happen due to the usage of this software. Use this software at your own risk."));
+            ImGui.PopStyleColor();
             ImGui.PopTextWrapPos();
         }
 
         private static void DrawUiLanguageWidget()
         {
             var selectedLanguage = Core.GHSettings.UiLanguage;
-            if (ImGui.BeginCombo(
-                    L.Label("settings.language.label", "UI Language", "UiLanguage"),
-                    L.DisplayName(selectedLanguage)))
+            Field(L.T("settings.language.label", "UI Language"));
+            if (ImGui.BeginCombo("##UiLanguage", L.DisplayName(selectedLanguage)))
             {
                 foreach (var language in L.SupportedLanguages)
                 {
@@ -489,21 +588,21 @@ namespace GameHelper.Settings
 
         private static void DrawNearbyWidget()
         {
-            if (ImGui.CollapsingHeader(L.Title("settings.nearby.title", "Nearby Monster Config", "NearbyMonsterConfig")))
-            {
-                ImGui.DragInt(L.Label("settings.nearby.small_range", "Small Range", "SmallRange"), ref Core.GHSettings.InnerCircle.Meaning,
-                    1f, 0, Core.GHSettings.OuterCircle.Meaning);
-                ImGui.SameLine();
-                ImGui.Checkbox($"{L.T("settings.nearby.visible", "Visible")}##small", ref Core.GHSettings.InnerCircle.IsVisible);
+            ImGuiTheme.SectionHeader(L.T("settings.nearby.title", "Nearby Monster Config"));
+            Field(L.T("settings.nearby.small_range", "Small Range"));
+            ImGui.DragInt("##SmallRange", ref Core.GHSettings.InnerCircle.Meaning,
+                1f, 0, Core.GHSettings.OuterCircle.Meaning);
+            ImGui.SameLine();
+            ImGui.Checkbox($"{L.T("settings.nearby.visible", "Visible")}##small", ref Core.GHSettings.InnerCircle.IsVisible);
 
-                ImGui.DragInt(L.Label("settings.nearby.large_range", "Large Range", "LargeRange"), ref Core.GHSettings.OuterCircle.Meaning,
-                    1f, Core.GHSettings.InnerCircle.Meaning, AreaInstanceConstants.NETWORK_BUBBLE_RADIUS);
-                ImGui.SameLine();
-                ImGui.Checkbox($"{L.T("settings.nearby.visible", "Visible")}##large", ref Core.GHSettings.OuterCircle.IsVisible);
+            Field(L.T("settings.nearby.large_range", "Large Range"));
+            ImGui.DragInt("##LargeRange", ref Core.GHSettings.OuterCircle.Meaning,
+                1f, Core.GHSettings.InnerCircle.Meaning, AreaInstanceConstants.NETWORK_BUBBLE_RADIUS);
+            ImGui.SameLine();
+            ImGui.Checkbox($"{L.T("settings.nearby.visible", "Visible")}##large", ref Core.GHSettings.OuterCircle.IsVisible);
 
-                // ImGui.SameLine(0f, 30f);
-                // ImGui.Checkbox($"Follow Mouse##{name}", ref value.FollowMouse);
-            }
+            // ImGui.SameLine(0f, 30f);
+            // ImGui.Checkbox($"Follow Mouse##{name}", ref value.FollowMouse);
         }
 
         /// <summary>
@@ -511,46 +610,48 @@ namespace GameHelper.Settings
         /// </summary>
         private static void ChangeFontWidget()
         {
-            if (ImGui.CollapsingHeader(L.Title("settings.font.title", "Change Fonts", "ChangeFonts")))
+            ImGuiTheme.SectionHeader(L.T("settings.font.title", "Change Fonts"));
+            ImGui.Checkbox(
+                L.Label(
+                    "settings.font.universal",
+                    "Universal Font (render any language across the whole overlay)",
+                    "UniversalFont"),
+                ref Core.GHSettings.UniversalFont);
+            ImGuiHelper.ToolTip(
+                L.T(
+                    "settings.font.universal.tooltip",
+                    "Loads a bundled merged font (DejaVuSans + the font below + GNU Unifont over the whole Unicode BMP) so text in any language renders everywhere. The font below is still merged in as the priority for its language. Building the full atlas is heavier, so this is off by default."));
+
+            Field(L.T("settings.font.pathname", "Pathname"));
+            ImGui.InputText("##FontPathname", ref Core.GHSettings.FontPathName, 300);
+            Field(L.T("settings.font.size", "Size"));
+            ImGui.DragInt("##FontSize", ref Core.GHSettings.FontSize, 0.1f, 13, 40);
+            Field(L.T("settings.font.glyph_range", "Font Glyph Range"));
+            var languageChanged = ImGuiHelper.EnumComboBox(
+                "##FontGlyphRange",
+                ref Core.GHSettings.FontLanguage);
+            Field(L.T("settings.font.custom_glyph_ranges", "Custom Glyph Ranges"));
+            var customLanguage = ImGui.InputText(
+                "##FontCustomGlyphRanges",
+                ref Core.GHSettings.FontCustomGlyphRange,
+                100);
+            ImGuiHelper.ToolTip(
+                L.T(
+                    "settings.font.custom_glyph_ranges.tooltip",
+                    "This is advance level feature. Do not modify this if you don't know what you are doing. Example usage:- If you have downloaded and pointed to the ArialUnicodeMS.ttf font, you can use 0x0020, 0xFFFF, 0x00 text in this field to load all of the font texture in ImGui. Note the 0x00 as the last item in the range."));
+            if (languageChanged)
             {
-                ImGui.Checkbox(
-                    L.Label(
-                        "settings.font.universal",
-                        "Universal Font (render any language across the whole overlay)",
-                        "UniversalFont"),
-                    ref Core.GHSettings.UniversalFont);
-                ImGuiHelper.ToolTip(
-                    L.T(
-                        "settings.font.universal.tooltip",
-                        "Loads a bundled merged font (DejaVuSans + the font below + GNU Unifont over the whole Unicode BMP) so text in any language renders everywhere. The font below is still merged in as the priority for its language. Building the full atlas is heavier, so this is off by default."));
+                Core.GHSettings.FontCustomGlyphRange = string.Empty;
+            }
 
-                ImGui.InputText(L.Label("settings.font.pathname", "Pathname", "FontPathname"), ref Core.GHSettings.FontPathName, 300);
-                ImGui.DragInt(L.Label("settings.font.size", "Size", "FontSize"), ref Core.GHSettings.FontSize, 0.1f, 13, 40);
-                var languageChanged = ImGuiHelper.EnumComboBox(
-                    L.Label("settings.font.glyph_range", "Font Glyph Range", "FontGlyphRange"),
-                    ref Core.GHSettings.FontLanguage);
-                var customLanguage = ImGui.InputText(
-                    L.Label("settings.font.custom_glyph_ranges", "Custom Glyph Ranges", "FontCustomGlyphRanges"),
-                    ref Core.GHSettings.FontCustomGlyphRange,
-                    100);
-                ImGuiHelper.ToolTip(
-                    L.T(
-                        "settings.font.custom_glyph_ranges.tooltip",
-                        "This is advance level feature. Do not modify this if you don't know what you are doing. Example usage:- If you have downloaded and pointed to the ArialUnicodeMS.ttf font, you can use 0x0020, 0xFFFF, 0x00 text in this field to load all of the font texture in ImGui. Note the 0x00 as the last item in the range."));
-                if (languageChanged)
-                {
-                    Core.GHSettings.FontCustomGlyphRange = string.Empty;
-                }
+            if (customLanguage)
+            {
+                Core.GHSettings.FontLanguage = FontGlyphRangeType.English;
+            }
 
-                if (customLanguage)
-                {
-                    Core.GHSettings.FontLanguage = FontGlyphRangeType.English;
-                }
-
-                if (ImGui.Button(L.Label("settings.font.apply_changes", "Apply Changes", "ApplyFontChanges")))
-                {
-                    UniversalFont.ApplyFromSettings();
-                }
+            if (ImGui.Button(L.Label("settings.font.apply_changes", "Apply Changes", "ApplyFontChanges")))
+            {
+                UniversalFont.ApplyFromSettings();
             }
         }
 
@@ -693,6 +794,7 @@ namespace GameHelper.Settings
             if (isOpened)
             {
                 ImGui.TextWrapped(L.T("settings.common.restart_or_zone", "Please restart gamehelper or change area/zone if you make any changes over here."));
+                ImGui.SetNextItemWidth(UiFonts.BodySize * 17f);
                 ImGui.InputText(L.Label("settings.ignore.monster_metadata_path", "Monster metadata path", "ToRemove"), ref monterPathToIgnore, 200);
                 ImGuiHelper.ToolTip(
                     L.T(
@@ -707,6 +809,7 @@ namespace GameHelper.Settings
 
                 for (var i = Core.GHSettings.MonstersPathsToIgnore.Count - 1; i >= 0; i--)
                 {
+                    ImGui.AlignTextToFramePadding();
                     ImGui.Text(L.F("settings.common.path", "Path: {0}", Core.GHSettings.MonstersPathsToIgnore[i]));
                     ImGui.SameLine();
                     if (ImGui.Button($"{L.T("settings.common.delete", "Delete")}##{i}monsterPathToRemove"))
@@ -730,6 +833,7 @@ namespace GameHelper.Settings
             if (isOpened)
             {
                 ImGui.TextWrapped(L.T("settings.common.restart_or_zone", "Please restart gamehelper or change area/zone if you make any changes over here."));
+                ImGui.SetNextItemWidth(UiFonts.BodySize * 17f);
                 ImGui.InputText(L.Label("settings.npc.path", "NPC Path", "specialNPCPath"), ref specialNpcPath, 200);
                 ImGuiHelper.ToolTip(
                     L.T(
@@ -767,6 +871,7 @@ namespace GameHelper.Settings
             if (isOpened)
             {
                 ImGui.TextWrapped(L.T("settings.common.restart_or_zone", "Please restart gamehelper or change area/zone if you make any changes over here."));
+                ImGui.SetNextItemWidth(UiFonts.BodySize * 17f);
                 ImGui.InputText(L.Label("settings.object.path", "Object Path", "MiscObjWidgetPath"), ref specialMiscObjPath, 200);
                 ImGuiHelper.ToolTip(
                     L.T(
@@ -808,17 +913,19 @@ namespace GameHelper.Settings
         /// </summary>
         private static void DrawInputConfigWidget()
         {
-            if (ImGui.CollapsingHeader(L.Title("settings.input.title", "Input Config", "InputConfig")))
-            {
-                ImGui.DragInt(L.Label("settings.input.key_timeout", "Key Timeout", "KeyTimeout"), ref Core.GHSettings.KeyPressTimeout, 0.2f, 60, 300);
-                ImGuiHelper.ToolTip(
-                    L.T(
-                        "settings.input.key_timeout.tooltip",
-                        "When GameOverlay press a key in the game, the key has to go to the GGG server for it to work. This process takes time equal to your latency x 3. During this time GameOverlay might press that key again. Set the key timeout value to latency x 3 so this doesn't happen. e.g. for 30ms latency, set it to 90ms. Also, do not go below 60 (due to server ticks), no matter how good your latency is."));
-                ImGuiHelper.NonContinuousEnumComboBox(L.Label("settings.input.settings_window_key", "Settings Window Key", "SettingsWindowKey"), ref Core.GHSettings.MainMenuHotKey);
-                ImGuiHelper.NonContinuousEnumComboBox(L.Label("settings.input.disable_rendering_key", "Disable Rendering Key", "DisableRenderingKey"), ref Core.GHSettings.DisableAllRenderingKey);
-                ImGuiHelper.NonContinuousEnumComboBox(L.Label("settings.input.element_finder_key", "Element Finder Key", "ElementFinderKey"), ref Core.GHSettings.ElementFinderHotKey);
-            }
+            ImGuiTheme.SectionHeader(L.T("settings.input.title", "Input Config"));
+            Field(L.T("settings.input.key_timeout", "Key Timeout"));
+            ImGui.DragInt("##KeyTimeout", ref Core.GHSettings.KeyPressTimeout, 0.2f, 60, 300);
+            ImGuiHelper.ToolTip(
+                L.T(
+                    "settings.input.key_timeout.tooltip",
+                    "When GameOverlay press a key in the game, the key has to go to the GGG server for it to work. This process takes time equal to your latency x 3. During this time GameOverlay might press that key again. Set the key timeout value to latency x 3 so this doesn't happen. e.g. for 30ms latency, set it to 90ms. Also, do not go below 60 (due to server ticks), no matter how good your latency is."));
+            Field(L.T("settings.input.settings_window_key", "Settings Window Key"));
+            ImGuiHelper.NonContinuousEnumComboBox("##SettingsWindowKey", ref Core.GHSettings.MainMenuHotKey);
+            Field(L.T("settings.input.disable_rendering_key", "Disable Rendering Key"));
+            ImGuiHelper.NonContinuousEnumComboBox("##DisableRenderingKey", ref Core.GHSettings.DisableAllRenderingKey);
+            Field(L.T("settings.input.element_finder_key", "Element Finder Key"));
+            ImGuiHelper.NonContinuousEnumComboBox("##ElementFinderKey", ref Core.GHSettings.ElementFinderHotKey);
         }
 
         /// <summary>
@@ -826,33 +933,30 @@ namespace GameHelper.Settings
         /// </summary>
         private static void DrawToolsConfig()
         {
-            if (ImGui.CollapsingHeader(L.Title("settings.tools.title", "Misc Tools", "MiscTools")))
+            ImGui.Checkbox(L.Label("settings.tools.performance_stats", "Performance Stats", "PerformanceStats"), ref Core.GHSettings.ShowPerfStats);
+            if (Core.GHSettings.ShowPerfStats)
             {
-                ImGui.Checkbox(L.Label("settings.tools.performance_stats", "Performance Stats", "PerformanceStats"), ref Core.GHSettings.ShowPerfStats);
-                if (Core.GHSettings.ShowPerfStats)
-                {
-                    ImGui.Spacing();
-                    ImGui.SameLine();
-                    ImGui.Spacing();
-                    ImGui.SameLine();
-                    ImGui.Checkbox(L.Label("settings.tools.hide_when_background", "Hide when game is in background", "HidePerfStatsWhenBg"), ref Core.GHSettings.HidePerfStatsWhenBg);
-                    ImGui.Spacing();
-                    ImGui.SameLine();
-                    ImGui.Spacing();
-                    ImGui.SameLine();
-                    ImGui.Checkbox(L.Label("settings.tools.show_minimum_stats", "Show minimum stats", "MinimumPerfStats"), ref Core.GHSettings.MinimumPerfStats);
-                }
-
-                ImGui.Checkbox(L.Label("settings.tools.game_ui_explorer", "Game UiExplorer (GE)", "GameUiExplorer"), ref Core.GHSettings.ShowGameUiExplorer);
-                ImGui.Checkbox(L.Label("settings.tools.element_finder", "Element Finder", "ElementFinder"), ref Core.GHSettings.ShowElementFinder);
-                ImGui.Checkbox(L.Label("settings.tools.data_visualization", "Data Visualization (DV)", "DataVisualization"), ref Core.GHSettings.ShowDataVisualization);
-                ImGui.Checkbox(L.Label("settings.tools.performance_profiler", "Performance Profiler", "PerformanceProfiler"), ref Core.GHSettings.ShowPerfProfiler);
-                ImGui.Checkbox(L.Label("settings.tools.memory_read_diagnostics", "Memory Read Diagnostics", "MemoryReadDiagnostics"), ref Core.GHSettings.ShowMemoryDiagnostics);
-                ImGui.Checkbox(L.Label("settings.tools.offset_helper", "OffsetHelper (OH)", "OffsetHelper"), ref Core.GHSettings.ShowOffsetHelper);
-#if DEBUG
-                ImGui.Checkbox(L.Label("settings.tools.krangled_passive_detector", "Krangled Passive Detector", "KrangledPassiveDetector"), ref Core.GHSettings.ShowKrangledPassiveDetector);
-#endif
+                ImGui.Spacing();
+                ImGui.SameLine();
+                ImGui.Spacing();
+                ImGui.SameLine();
+                ImGui.Checkbox(L.Label("settings.tools.hide_when_background", "Hide when game is in background", "HidePerfStatsWhenBg"), ref Core.GHSettings.HidePerfStatsWhenBg);
+                ImGui.Spacing();
+                ImGui.SameLine();
+                ImGui.Spacing();
+                ImGui.SameLine();
+                ImGui.Checkbox(L.Label("settings.tools.show_minimum_stats", "Show minimum stats", "MinimumPerfStats"), ref Core.GHSettings.MinimumPerfStats);
             }
+
+            ImGui.Checkbox(L.Label("settings.tools.game_ui_explorer", "Game UiExplorer (GE)", "GameUiExplorer"), ref Core.GHSettings.ShowGameUiExplorer);
+            ImGui.Checkbox(L.Label("settings.tools.element_finder", "Element Finder", "ElementFinder"), ref Core.GHSettings.ShowElementFinder);
+            ImGui.Checkbox(L.Label("settings.tools.data_visualization", "Data Visualization (DV)", "DataVisualization"), ref Core.GHSettings.ShowDataVisualization);
+            ImGui.Checkbox(L.Label("settings.tools.performance_profiler", "Performance Profiler", "PerformanceProfiler"), ref Core.GHSettings.ShowPerfProfiler);
+            ImGui.Checkbox(L.Label("settings.tools.memory_read_diagnostics", "Memory Read Diagnostics", "MemoryReadDiagnostics"), ref Core.GHSettings.ShowMemoryDiagnostics);
+            ImGui.Checkbox(L.Label("settings.tools.offset_helper", "OffsetHelper (OH)", "OffsetHelper"), ref Core.GHSettings.ShowOffsetHelper);
+#if DEBUG
+            ImGui.Checkbox(L.Label("settings.tools.krangled_passive_detector", "Krangled Passive Detector", "KrangledPassiveDetector"), ref Core.GHSettings.ShowKrangledPassiveDetector);
+#endif
         }
 
         /// <summary>
@@ -860,97 +964,96 @@ namespace GameHelper.Settings
         /// </summary>
         private static void DrawMiscConfig()
         {
-            if (ImGui.CollapsingHeader(L.Title("settings.misc.title", "Miscellaneous Config", "MiscellaneousConfig")))
+            ImGuiTheme.SectionHeader(L.T("settings.misc.title", "Miscellaneous Config"));
+            if (ImGui.Checkbox(L.Label("settings.misc.fix_taskbar", "Fix Taskbar not showing", "FixTaskbarNotShowing"), ref Core.GHSettings.FixTaskbarNotShowing))
             {
-                if (ImGui.Checkbox(L.Label("settings.misc.fix_taskbar", "Fix Taskbar not showing", "FixTaskbarNotShowing"), ref Core.GHSettings.FixTaskbarNotShowing))
+                if (Core.States.GameCurrentState != GameStateTypes.GameNotLoaded)
                 {
-                    if (Core.States.GameCurrentState != GameStateTypes.GameNotLoaded)
-                    {
-                        CoroutineHandler.RaiseEvent(GameHelperEvents.OnMoved);
-                    }
+                    CoroutineHandler.RaiseEvent(GameHelperEvents.OnMoved);
+                }
+            }
+
+            ImGui.Checkbox(L.Label("settings.misc.disable_entity_processing", "Disable entity processing when in town or hideout", "DisableEntityProcessingInTownOrHideout"),
+                ref Core.GHSettings.DisableEntityProcessingInTownOrHideout);
+            ImGui.Checkbox(L.Label("settings.misc.hide_overlay_on_start", "Hide overlay settings upon start", "HideSettingWindowOnStart"), ref Core.GHSettings.HideSettingWindowOnStart);
+            ImGui.Checkbox(L.Label("settings.misc.close_when_game_exit", "Close GameHelper when Game Exit", "CloseWhenGameExit"), ref Core.GHSettings.CloseWhenGameExit);
+            if (ImGui.Checkbox(L.Label("settings.misc.vsync", "V-Sync", "VSync"), ref Core.Overlay.VSync))
+            {
+                Core.GHSettings.Vsync = Core.Overlay.VSync;
+            }
+
+            ImGui.BeginDisabled(Core.Overlay.VSync);
+            Field(L.T("settings.misc.fps_limiter", "FPS Limiter (0 to disable)"));
+            if (ImGui.InputInt("##FPSLimiter", ref Core.GHSettings.FPSLimit))
+            {
+                Core.Overlay.FPSLimit = Core.GHSettings.FPSLimit;
+            }
+
+            ImGui.EndDisabled();
+
+            ImGuiHelper.ToolTip(
+                L.T(
+                    "settings.misc.fps_limiter.tooltip",
+                    "WARNING: There is no rate limiter in GameHelper, once V-Sync is off,\nit's your responsibility to use external rate limiter e.g. NVIDIA Control Panel\n-> Manage 3D Settings -> Set Max Framerate to what your monitor support."));
+            ImGui.Checkbox(L.Label("settings.misc.process_all_renderable", "Process all renderable entities", "ProcessAllRenderableEntities"), ref Core.GHSettings.ProcessAllRenderableEntities);
+            ImGuiHelper.ToolTip(
+                L.T(
+                    "settings.misc.process_all_renderable.tooltip",
+                    "WARNING: This will greatly reduce GH speed as well as increase crashes/glitches. Always keep it unchecked."));
+            ImGui.Checkbox(L.Label("settings.misc.disable_debug_counters", "Disable debug counters (do it on 6 man party + juiced maps only)", "DisableAllCounters"), ref Core.GHSettings.DisableAllCounters);
+            ImGui.AlignTextToFramePadding();
+            ImGui.Text(L.T("settings.misc.entity_max_degree", "Entity MaxDegreeOfParallelism"));
+            ImGuiHelper.ToolTip(
+                L.T(
+                    "settings.misc.entity_max_degree.tooltip",
+                    "This limits the entity reading algorithm to a set number of CPUs. Select -1 to disable this limit. Use Task Manager CPU usage stat + Misc Tools -> performance stats to figure out best FPS to CPU usage ratio."));
+            ImGui.SameLine();
+            if (ImGui.RadioButton("-1", Core.GHSettings.EntityReaderMaxDegreeOfParallelism == -1))
+            {
+                Core.GHSettings.EntityReaderMaxDegreeOfParallelism = -1;
+            }
+            ImGui.SameLine();
+
+            for (var i = 2; i < 128; i*=2)
+            {
+                if (ImGui.RadioButton(i.ToString(), Core.GHSettings.EntityReaderMaxDegreeOfParallelism == i))
+                {
+                    Core.GHSettings.EntityReaderMaxDegreeOfParallelism = i;
                 }
 
-                ImGui.Checkbox(L.Label("settings.misc.disable_entity_processing", "Disable entity processing when in town or hideout", "DisableEntityProcessingInTownOrHideout"),
-                    ref Core.GHSettings.DisableEntityProcessingInTownOrHideout);
-                ImGui.Checkbox(L.Label("settings.misc.hide_overlay_on_start", "Hide overlay settings upon start", "HideSettingWindowOnStart"), ref Core.GHSettings.HideSettingWindowOnStart);
-                ImGui.Checkbox(L.Label("settings.misc.close_when_game_exit", "Close GameHelper when Game Exit", "CloseWhenGameExit"), ref Core.GHSettings.CloseWhenGameExit);
-                if (ImGui.Checkbox(L.Label("settings.misc.vsync", "V-Sync", "VSync"), ref Core.Overlay.VSync))
-                {
-                    Core.GHSettings.Vsync = Core.Overlay.VSync;
-                }
-
-                ImGui.BeginDisabled(Core.Overlay.VSync);
-                if (ImGui.InputInt(L.Label("settings.misc.fps_limiter", "FPS Limiter (0 to disable)", "FPSLimiter"), ref Core.GHSettings.FPSLimit))
-                {
-                    Core.Overlay.FPSLimit = Core.GHSettings.FPSLimit;
-                }
-
-                ImGui.EndDisabled();
-
-                ImGuiHelper.ToolTip(
-                    L.T(
-                        "settings.misc.fps_limiter.tooltip",
-                        "WARNING: There is no rate limiter in GameHelper, once V-Sync is off,\nit's your responsibility to use external rate limiter e.g. NVIDIA Control Panel\n-> Manage 3D Settings -> Set Max Framerate to what your monitor support."));
-                ImGui.Checkbox(L.Label("settings.misc.process_all_renderable", "Process all renderable entities", "ProcessAllRenderableEntities"), ref Core.GHSettings.ProcessAllRenderableEntities);
-                ImGuiHelper.ToolTip(
-                    L.T(
-                        "settings.misc.process_all_renderable.tooltip",
-                        "WARNING: This will greatly reduce GH speed as well as increase crashes/glitches. Always keep it unchecked."));
-                ImGui.Checkbox(L.Label("settings.misc.disable_debug_counters", "Disable debug counters (do it on 6 man party + juiced maps only)", "DisableAllCounters"), ref Core.GHSettings.DisableAllCounters);
-                ImGui.Text(L.T("settings.misc.entity_max_degree", "Entity MaxDegreeOfParallelism"));
-                ImGuiHelper.ToolTip(
-                    L.T(
-                        "settings.misc.entity_max_degree.tooltip",
-                        "This limits the entity reading algorithm to a set number of CPUs. Select -1 to disable this limit. Use Task Manager CPU usage stat + Misc Tools -> performance stats to figure out best FPS to CPU usage ratio."));
-                ImGui.SameLine();
-                if (ImGui.RadioButton("-1", Core.GHSettings.EntityReaderMaxDegreeOfParallelism == -1))
-                {
-                    Core.GHSettings.EntityReaderMaxDegreeOfParallelism = -1;
-                }
-                ImGui.SameLine();
-
-                for (var i = 2; i < 128; i*=2)
-                {
-                    if (ImGui.RadioButton(i.ToString(), Core.GHSettings.EntityReaderMaxDegreeOfParallelism == i))
-                    {
-                        Core.GHSettings.EntityReaderMaxDegreeOfParallelism = i;
-                    }
-
-                    if (i*2 < 128)
-                    {
-                        ImGui.SameLine();
-                    }
-                }
-
-                ImGui.Checkbox(L.Label("settings.misc.is_taiwan_client", "Is Taiwan client", "IsTaiwanClient"), ref Core.GHSettings.IsTaiwanClient);
-
-                ImGui.Separator();
-                ImGui.Text(L.T("settings.misc.entity_staleness", "Entity Staleness Fixes"));
-                ImGuiHelper.ToolTip(
-                    L.T(
-                        "settings.misc.entity_staleness.tooltip",
-                        "These options help detect and fix stale entity data (e.g. NPCs that teleport but keep old position in memory)."));
-
-                ImGui.Checkbox(L.Label("settings.misc.enable_npc_cleanup", "Enable NPC entity cleanup", "EnableNpcEntityCleanup"), ref Core.GHSettings.EnableNpcEntityCleanup);
-                ImGuiHelper.ToolTip(
-                    L.T(
-                        "settings.misc.enable_npc_cleanup.tooltip",
-                        "Include NPC entities in the removal logic when they go invalid.\nPrevents stale NPC entities from lingering in the entity dictionary."));
-
-                ImGui.Checkbox(L.Label("settings.misc.enable_stale_cleanup", "Enable stale entity cleanup", "EnableStaleEntityCleanup"), ref Core.GHSettings.EnableStaleEntityCleanup);
-                ImGuiHelper.ToolTip(
-                    L.T(
-                        "settings.misc.enable_stale_cleanup.tooltip",
-                        "Remove any entity that stays invalid for many consecutive frames,\nregardless of entity type. Catches NPCs and other entities that\nthe default cleanup misses."));
-
-                if (Core.GHSettings.EnableStaleEntityCleanup)
+                if (i*2 < 128)
                 {
                     ImGui.SameLine();
-                    ImGui.SetNextItemWidth(80);
-                    ImGui.InputInt(L.Label("settings.misc.threshold_frames", "threshold (frames)", "StaleEntityFrameThreshold"), ref Core.GHSettings.StaleEntityFrameThreshold);
-                    if (Core.GHSettings.StaleEntityFrameThreshold < 10)
-                        Core.GHSettings.StaleEntityFrameThreshold = 10;
                 }
+            }
+
+            ImGui.Checkbox(L.Label("settings.misc.is_taiwan_client", "Is Taiwan client", "IsTaiwanClient"), ref Core.GHSettings.IsTaiwanClient);
+
+            ImGuiTheme.SectionHeader(
+                L.T("settings.misc.entity_staleness", "Entity Staleness Fixes"),
+                L.T(
+                    "settings.misc.entity_staleness.tooltip",
+                    "These options help detect and fix stale entity data (e.g. NPCs that teleport but keep old position in memory)."));
+
+            ImGui.Checkbox(L.Label("settings.misc.enable_npc_cleanup", "Enable NPC entity cleanup", "EnableNpcEntityCleanup"), ref Core.GHSettings.EnableNpcEntityCleanup);
+            ImGuiHelper.ToolTip(
+                L.T(
+                    "settings.misc.enable_npc_cleanup.tooltip",
+                    "Include NPC entities in the removal logic when they go invalid.\nPrevents stale NPC entities from lingering in the entity dictionary."));
+
+            ImGui.Checkbox(L.Label("settings.misc.enable_stale_cleanup", "Enable stale entity cleanup", "EnableStaleEntityCleanup"), ref Core.GHSettings.EnableStaleEntityCleanup);
+            ImGuiHelper.ToolTip(
+                L.T(
+                    "settings.misc.enable_stale_cleanup.tooltip",
+                    "Remove any entity that stays invalid for many consecutive frames,\nregardless of entity type. Catches NPCs and other entities that\nthe default cleanup misses."));
+
+            if (Core.GHSettings.EnableStaleEntityCleanup)
+            {
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(UiFonts.BodySize * 6f);
+                ImGui.InputInt(L.Label("settings.misc.threshold_frames", "threshold (frames)", "StaleEntityFrameThreshold"), ref Core.GHSettings.StaleEntityFrameThreshold);
+                if (Core.GHSettings.StaleEntityFrameThreshold < 10)
+                    Core.GHSettings.StaleEntityFrameThreshold = 10;
             }
         }
 
@@ -1056,16 +1159,13 @@ namespace GameHelper.Settings
                 }
 
                 ImGui.SetNextWindowSizeConstraints(new Vector2(800, 600), Vector2.One * float.MaxValue);
-                var isMainMenuExpanded = ImGui.Begin(
-                    $"{L.F("settings.window.title", "Game Overlay Settings [ {0} ]", Core.GetVersion())}###GameOverlaySettings",
-                    ref isOverlayRunningLocal,
-                    ImGuiWindowFlags.MenuBar);
-
-                if (DrawTitleBarHideButton())
+                var isVisible = UiWindow.Begin(
+                    "###GameOverlaySettings",
+                    ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar |
+                    ImGuiWindowFlags.NoScrollWithMouse);
+                if (isVisible)
                 {
-                    HideSettingsWindow();
-                    ImGui.End();
-                    continue;
+                    DrawTitleBar();
                 }
 
                 if (!isOverlayRunningLocal)
@@ -1079,13 +1179,12 @@ namespace GameHelper.Settings
                     CoroutineHandler.RaiseEvent(GameHelperEvents.TimeToSaveAllSettings);
                 }
 
-                if (!isMainMenuExpanded)
+                if (!isVisible)
                 {
                     ImGui.End();
                     continue;
                 }
 
-                DrawManuBar();
                 DrawSettingsLayout();
                 ImGui.End();
             }

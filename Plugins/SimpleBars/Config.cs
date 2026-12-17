@@ -1,5 +1,6 @@
 ﻿namespace SimpleBars
 {
+    using GameHelper.Ui;
     using System;
     using System.Numerics;
     using GameHelper.Localization;
@@ -532,7 +533,7 @@
                     {
                         dl2.AddRectFilled(bgTopLeft, bgBottomRight, ImGuiHelper.Color(this.TextBackgroundColor));
                     }
-                    dl2.AddText(drawPos, ImGuiHelper.Color(this.TextColor), tText);
+                    dl2.AddLabel(drawPos, ImGuiHelper.Color(this.TextColor), tText);
                 }
 
                 ImGui.EndChild();
@@ -654,7 +655,7 @@
                 {
                     dl.AddRectFilled(bgTopLeft, bgBottomRight, ImGuiHelper.Color(this.TextBackgroundColor));
                 }
-                dl.AddText(textPos, ImGuiHelper.Color(this.TextColor), tText);
+                dl.AddLabel(textPos, ImGuiHelper.Color(this.TextColor), tText);
             }
 
             ImGui.EndChild();

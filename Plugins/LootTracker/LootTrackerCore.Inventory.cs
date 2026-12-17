@@ -1,5 +1,6 @@
 namespace LootTracker
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.Reflection;
@@ -52,17 +53,16 @@ namespace LootTracker
 
             var pivot = new System.Numerics.Vector2(this.Settings.BarOnRight ? 1f : 0f, 1f);
             ImGui.SetNextWindowPos(new System.Numerics.Vector2(anchorX, anchorY), ImGuiCond.Always, pivot);
-            ImGui.SetNextWindowBgAlpha(Math.Clamp(this.Settings.BarOpacity, 0f, 1f));
             const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoInputs |
                 ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.AlwaysAutoResize |
                 ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoMove;
-            if (!ImGui.Begin("##loottracker_bar", flags))
+            if (!UiWindow.Begin("##loottracker_bar", flags, Math.Clamp(this.Settings.BarOpacity, 0f, 1f)))
             {
                 ImGui.End();
                 return;
             }
 
-            ImGui.SetWindowFontScale(this.UiScaleFactor());
+            UiFonts.PushScale(this.UiScaleFactor());
 
             var gained = this.CurrentGainedLive();
             double ex = this.ValueOf(gained, out _, out _);
@@ -123,6 +123,7 @@ namespace LootTracker
                 this.DrawKillStat("UniqueMob", k[3]);
             }
 
+            UiFonts.PopScale();
             ImGui.End();
         }
 
@@ -173,18 +174,17 @@ namespace LootTracker
 
             ImGui.SetNextWindowPos(new System.Numerics.Vector2(x, y), ImGuiCond.Always, new System.Numerics.Vector2(pivotX, 1f));
             ImGui.SetNextWindowSize(new System.Numerics.Vector2(w, h), ImGuiCond.Always);
-            ImGui.SetNextWindowBgAlpha(Math.Clamp(this.Settings.BarOpacity, 0f, 1f));
             const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoNav |
                 ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
                 ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoScrollbar;
-            if (!ImGui.Begin("##loottracker_compact", flags))
+            if (!UiWindow.Begin("##loottracker_compact", flags, Math.Clamp(this.Settings.BarOpacity, 0f, 1f)))
             {
                 ImGui.End();
                 return;
             }
 
             float s = this.UiScaleFactor();
-            ImGui.SetWindowFontScale(s);
+            UiFonts.PushScale(s);
 
             this.SessionTotals(out var totalActive, out var totalEx);
             int maps = this.completed.Count;
@@ -268,6 +268,7 @@ namespace LootTracker
 
             ImGui.EndGroup();
 
+            UiFonts.PopScale();
             ImGui.End();
         }
 
@@ -381,8 +382,8 @@ namespace LootTracker
             return size.X > 1f && size.Y > 1f;
         }
 
-        private static readonly System.Numerics.Vector4 GreenCol = new(0.5f, 0.9f, 0.5f, 1f);
-        private static readonly System.Numerics.Vector4 RedCol = new(0.9f, 0.5f, 0.5f, 1f);
+        private static readonly System.Numerics.Vector4 GreenCol = ImGuiTheme.Success;
+        private static readonly System.Numerics.Vector4 RedCol = ImGuiTheme.Danger;
 
         // ── Snapshot / delta ─────────────────────────────────────────────
         // Aggregated MainInventory1 contents: itemPath -> total count (stack-aware). False if unreadable.

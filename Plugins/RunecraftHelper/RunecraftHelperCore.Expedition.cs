@@ -1,5 +1,6 @@
 namespace RunecraftHelper
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Concurrent;
     using System.Collections.Generic;
@@ -178,8 +179,8 @@ namespace RunecraftHelper
             ["RewardChestExpedition"] = "Expedition",
         };
 
-        private static string ExpRewardLabel(string icon) =>
-            ExpRewardLabels.TryGetValue(icon, out var l) ? l
+        private string ExpRewardLabel(string icon) =>
+            ExpRewardLabels.TryGetValue(icon, out var l) ? this.L($"reward.{icon}", l)
             : icon.StartsWith("RewardChest", StringComparison.Ordinal) ? icon.Substring("RewardChest".Length)
             : icon;
 
@@ -1741,16 +1742,15 @@ namespace RunecraftHelper
                     : $"S{it.Straight:F0}";
                 var ts = ImGui.CalcTextSize(text);
                 var at = new Vector2(screen.X - (ts.X * 0.5f), screen.Y - ts.Y - 10f);
-                draw.AddRectFilled(at - new Vector2(3f, 1f), at + ts + new Vector2(3f, 1f), 0xCC000000);
-                draw.AddText(at + new Vector2(1f, 1f), 0xFF000000, text);   // shadow
-                draw.AddText(at, 0xFF00D7FFu, text);                       // gold
+                draw.AddPlate(at - new Vector2(3f, 1f), at + ts + new Vector2(3f, 1f), 0xCC000000);
+                draw.AddLabel(at, 0xFF00D7FFu, text);                       // gold
             }
         }
 
         private void DrawExpeditionDebugWindow()
         {
             ImGui.SetNextWindowSize(new Vector2(500, 470), ImGuiCond.FirstUseEver);
-            if (!ImGui.Begin("Expedition Debug###RunecraftExpeditionDebug"))
+            if (!UiWindow.Begin("Expedition Debug###RunecraftExpeditionDebug"))
             {
                 ImGui.End();
                 return;
@@ -1807,7 +1807,7 @@ namespace RunecraftHelper
 
                 if (this.expPropUnmatched.Count > 0)
                 {
-                    ImGui.TextColored(new Vector4(1f, 0.72f, 0.2f, 1f),
+                    ImGui.TextColored(ImGuiTheme.Warning,
                         $"{this.expPropUnmatched.Count} expedition object path(s) matched NO rule:");
                     foreach (var path in this.expPropUnmatched)
                     {
@@ -4220,8 +4220,7 @@ namespace RunecraftHelper
                 dl.AddCircleFilled(sc, current ? 8f : 6f, dotCol);
                 string num = (i + 1).ToString();
                 var ts = ImGui.CalcTextSize(num);
-                dl.AddText(sc - (ts * 0.5f) + new Vector2(1f, 1f), 0xFF000000u, num);
-                dl.AddText(sc - (ts * 0.5f), 0xFFFFFFFFu, num);
+                dl.AddLabel(sc - (ts * 0.5f), 0xFFFFFFFFu, num);
                 prev = sc;
             }
         }
@@ -4743,8 +4742,8 @@ namespace RunecraftHelper
                          ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.ScrollY,
                          new Vector2(0f, Math.Min(rewardRows.Count + 1, 9) * ImGui.GetFrameHeightWithSpacing())))
             {
-                ImGui.TableSetupColumn("Reward", ImGuiTableColumnFlags.WidthStretch);
-                ImGui.TableSetupColumn("Weight", ImGuiTableColumnFlags.WidthFixed, 120f);
+                ImGui.TableSetupColumn(this.L("col.reward", "Reward"), ImGuiTableColumnFlags.WidthStretch);
+                ImGui.TableSetupColumn(this.L("col.weight", "Weight"), ImGuiTableColumnFlags.WidthFixed, 120f);
                 ImGui.TableSetupColumn("##rm", ImGuiTableColumnFlags.WidthFixed, 22f);
                 ImGui.TableSetupScrollFreeze(0, 1);
                 ImGui.TableHeadersRow();
@@ -4767,7 +4766,7 @@ namespace RunecraftHelper
                     if (n0 > 0)
                     {
                         ImGui.SameLine();
-                        ImGui.TextColored(new Vector4(0.45f, 0.85f, 0.45f, 1f), $"×{n0}");
+                        ImGui.TextColored(ImGuiTheme.Success, $"×{n0}");
                     }
 
                     ImGui.TableSetColumnIndex(1);
@@ -4785,7 +4784,7 @@ namespace RunecraftHelper
                     if (profile.Weights.ContainsKey(icon))
                     {
                         if (ImGui.SmallButton($"×##rm_{icon}")) removeKey = icon;
-                        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Remove from table");
+                        if (ImGui.IsItemHovered()) ImGui.SetTooltip(this.L("common.remove_row", "Remove from table"));
                     }
                 }
 
@@ -4793,14 +4792,14 @@ namespace RunecraftHelper
                 if (removeKey != null) profile.Weights.Remove(removeKey);
             }
 
-            if (ImGui.BeginCombo("Add reward type", "+ add…", ImGuiComboFlags.HeightLarge))
+            if (ImGui.BeginCombo(this.L("prof.add_reward", "Add reward type"), this.L("common.add", "+ add…"), ImGuiComboFlags.HeightLarge))
             {
                 foreach (var kv in ExpRewardLabels)
                 {
                     if (rewardRows.Contains(kv.Key)) continue;
                     var tex = this.GetRewardIconTexture(kv.Key);
                     if (tex != IntPtr.Zero) { ImGui.Image(tex, new Vector2(iconSz, iconSz)); ImGui.SameLine(); }
-                    if (ImGui.Selectable(kv.Value)) profile.Weights[kv.Key] = this.ExpEffectiveRewardWeight(kv.Key);
+                    if (ImGui.Selectable(this.ExpRewardLabel(kv.Key))) profile.Weights[kv.Key] = this.ExpEffectiveRewardWeight(kv.Key);
                 }
 
                 ImGui.EndCombo();
@@ -4931,7 +4930,7 @@ namespace RunecraftHelper
             if (sel < 0) { sel = 0; activeName = profiles[0].Name; }
 
             ImGui.SetNextItemWidth(180f);
-            if (ImGui.BeginCombo($"profile##{id}", profiles[sel].Name))
+            if (ImGui.BeginCombo($"{this.L("prof.profile", "profile")}##{id}", profiles[sel].Name))
             {
                 for (int i = 0; i < profiles.Count; i++)
                     if (ImGui.Selectable(profiles[i].Name, i == sel)) { sel = i; activeName = profiles[i].Name; }
@@ -4986,19 +4985,19 @@ namespace RunecraftHelper
 
         // A small name-entry popup: text box + Save/Cancel, Enter = save. Returns true (with the trimmed name in
         // `result`) only on the frame the user confirms a non-blank name. Auto-focuses the field when it opens.
-        private static bool ExpProfileNamePopup(string popupId, string label, ref string buf, out string result)
+        private bool ExpProfileNamePopup(string popupId, string label, ref string buf, out string result)
         {
             result = string.Empty;
             bool confirmed = false;
             if (ImGui.BeginPopup(popupId))
             {
-                ImGui.TextUnformatted(label + ":");
+                ImGui.TextUnformatted(label);
                 if (ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
                 ImGui.SetNextItemWidth(220f);
                 bool enter = ImGui.InputText($"##{popupId}_in", ref buf, 48, ImGuiInputTextFlags.EnterReturnsTrue);
-                bool save = ImGui.Button($"Save##{popupId}") || enter;
+                bool save = ImGui.Button($"{this.L("common.save", "Save")}##{popupId}") || enter;
                 ImGui.SameLine();
-                bool cancel = ImGui.Button($"Cancel##{popupId}");
+                bool cancel = ImGui.Button($"{this.L("common.cancel", "Cancel")}##{popupId}");
                 if (save && !string.IsNullOrWhiteSpace(buf)) { result = buf.Trim(); confirmed = true; ImGui.CloseCurrentPopup(); }
                 else if (cancel) ImGui.CloseCurrentPopup();
                 ImGui.EndPopup();
@@ -5061,7 +5060,7 @@ namespace RunecraftHelper
             }
 
             ImGui.SetNextWindowSize(new Vector2(340f, 0f), ImGuiCond.FirstUseEver);
-            if (!ImGui.Begin(this.Loc.Title("exp.planner_title", "Expedition Planner", "RunecraftExpeditionPlanner")))
+            if (!UiWindow.Begin(this.Loc.Title("exp.planner_title", "Expedition Planner", "RunecraftExpeditionPlanner")))
             {
                 ImGui.End();
                 return;
@@ -5100,9 +5099,9 @@ namespace RunecraftHelper
             {
                 if (routeStale)
                 {
-                    ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.20f, 0.55f, 0.20f, 1f));
-                    ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.26f, 0.70f, 0.26f, 1f));
-                    ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(0.16f, 0.45f, 0.16f, 1f));
+                    ImGui.PushStyleColor(ImGuiCol.Button, ImGuiTheme.AccentMuted);
+                    ImGui.PushStyleColor(ImGuiCol.ButtonHovered, ImGuiTheme.Accent);
+                    ImGui.PushStyleColor(ImGuiCol.ButtonActive, ImGuiTheme.SectionBg);
                 }
 
                 if (ImGui.Button(routeStale ? this.L("exp.run_stale", "Run*") : this.L("exp.run", "Run"), new Vector2(runW, 0f)))
@@ -5175,7 +5174,7 @@ namespace RunecraftHelper
                 this.ExpEffectivePlaystyle() == ExpPlaystyle.RelicFarm &&
                 this.expPlanRemnants > 0 && this.expPlanRuneUplift < ExpRushSuggestUplift)
             {
-                ImGui.TextColored(new Vector4(1f, 0.6f, 0.2f, 1f),
+                ImGui.TextColored(ImGuiTheme.Warning,
                     this.LF("exp.rush_suggest", "Runes on this map are weak (+{0:0}% loot): consider Rush",
                         this.expPlanRuneUplift * 100.0));
                 ImGui.SameLine();

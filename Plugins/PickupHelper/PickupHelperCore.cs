@@ -4,6 +4,7 @@
 
 namespace PickupHelper
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.IO;
@@ -130,10 +131,12 @@ namespace PickupHelper
                 "settings.require_hold_key.tooltip",
                 "When on, items are only clicked while the pickup key is held.\nWhen off, matching items are auto-clicked whenever your cursor is over them."));
 
+            ImGui.AlignTextToFramePadding();
             ImGui.Text(this.PluginText.T("settings.pickup_key", "Pickup key (hold)"));
             ImGui.SameLine();
             ImGuiHelper.NonContinuousEnumComboBox("##PHPickupKey", ref this.Settings.PickupHoldKey);
 
+            ImGui.AlignTextToFramePadding();
             ImGui.Text(this.PluginText.T("settings.add_key", "Add hovered item to whitelist key"));
             ImGui.SameLine();
             ImGuiHelper.NonContinuousEnumComboBox("##PHAddKey", ref this.Settings.AddHoveredKey);
@@ -392,7 +395,7 @@ namespace PickupHelper
         private void DrawDebugWindow(bool haveItem, HoveredItem info)
         {
             ImGui.SetNextWindowSize(new Vector2(380, 320), ImGuiCond.FirstUseEver);
-            if (ImGui.Begin(
+            if (UiWindow.Begin(
                 this.PluginText.Title("window.debug", "PickupHelper Debug", "PHDebugWindow"),
                 ref this.Settings.ShowDebugWindow))
             {

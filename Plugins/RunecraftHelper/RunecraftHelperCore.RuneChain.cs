@@ -3,6 +3,7 @@ namespace RunecraftHelper
     using System;
     using System.Collections.Generic;
     using System.Numerics;
+    using GameHelper.Ui;
     using ImGuiNET;
 
     // Rune-chain (proliferation) valuation.
@@ -833,7 +834,7 @@ namespace RunecraftHelper
         // ── settings UI ──────────────────────────────────────────────────────
         // Red — a rune it costs value to propagate. Vector4 (ImGui.TextColored takes RGBA floats, unlike the
         // packed uint colours the draw lists use).
-        private static readonly Vector4 ColorAvoidRuneText = new(1f, 0.42f, 0.42f, 1f);
+        private static readonly Vector4 ColorAvoidRuneText = ImGuiTheme.Danger;
 
         private void DrawRuneChainSection()
         {
@@ -888,6 +889,9 @@ namespace RunecraftHelper
             this.DrawRuneChainTable();
         }
 
+        private string RuneEffectText(string rune) =>
+            RuneEffects.TryGetValue(rune, out var effect) ? this.L($"rune.effect.{rune}", effect) : string.Empty;
+
         private void DrawRuneChainTable()
         {
             var rows = this.Settings.RuneChainWeights;
@@ -896,11 +900,11 @@ namespace RunecraftHelper
                     ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.ScrollY,
                     new Vector2(0f, Math.Min(rows.Count + 1, 12) * ImGui.GetFrameHeightWithSpacing())))
             {
-                ImGui.TableSetupColumn("Rune", ImGuiTableColumnFlags.WidthFixed, 92f);
-                ImGui.TableSetupColumn("Loot ×", ImGuiTableColumnFlags.WidthFixed, 76f);
-                ImGui.TableSetupColumn("Ex/wave", ImGuiTableColumnFlags.WidthFixed, 76f);
-                ImGui.TableSetupColumn("Avoid", ImGuiTableColumnFlags.WidthFixed, 44f);
-                ImGui.TableSetupColumn("Effect", ImGuiTableColumnFlags.WidthStretch);
+                ImGui.TableSetupColumn(this.L("col.rune", "Rune"), ImGuiTableColumnFlags.WidthFixed, 92f);
+                ImGui.TableSetupColumn(this.L("col.loot_mult", "Loot ×"), ImGuiTableColumnFlags.WidthFixed, 76f);
+                ImGui.TableSetupColumn(this.L("col.ex_wave", "Ex/wave"), ImGuiTableColumnFlags.WidthFixed, 76f);
+                ImGui.TableSetupColumn(this.L("col.avoid", "Avoid"), ImGuiTableColumnFlags.WidthFixed, 44f);
+                ImGui.TableSetupColumn(this.L("col.effect", "Effect"), ImGuiTableColumnFlags.WidthStretch);
                 ImGui.TableSetupColumn("##rm", ImGuiTableColumnFlags.WidthFixed, 22f);
                 ImGui.TableSetupScrollFreeze(0, 1);
                 ImGui.TableHeadersRow();
@@ -936,14 +940,14 @@ namespace RunecraftHelper
 
                     ImGui.TableSetColumnIndex(4);
                     ImGui.AlignTextToFramePadding();
-                    ImGui.TextDisabled(RuneEffects.TryGetValue(e.Rune, out var eff) ? eff : string.Empty);
+                    ImGui.TextDisabled(this.RuneEffectText(e.Rune));
 
                     ImGui.TableSetColumnIndex(5);
                     if (Array.FindIndex(DefaultRuneChainWeights,
                             d => string.Equals(d.Rune, e.Rune, StringComparison.Ordinal)) < 0)
                     {
                         if (ImGui.SmallButton("×")) removeKey = e.Rune;
-                        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Remove from table");
+                        if (ImGui.IsItemHovered()) ImGui.SetTooltip(this.L("common.remove_row", "Remove from table"));
                     }
 
                     ImGui.PopID();
@@ -955,12 +959,12 @@ namespace RunecraftHelper
             if (removeKey != null)
                 rows.RemoveAll(e => string.Equals(e.Rune, removeKey, StringComparison.Ordinal));
 
-            if (ImGui.BeginCombo("Add rune##rc", "+ add…", ImGuiComboFlags.HeightLarge))
+            if (ImGui.BeginCombo(this.Loc.Label("runechain.add", "Add rune", "rc"), this.L("common.add", "+ add…"), ImGuiComboFlags.HeightLarge))
             {
                 foreach (var name in AllRuneNames)
                 {
                     if (rows.Exists(e => string.Equals(e.Rune, name, StringComparison.Ordinal))) continue;
-                    var eff = RuneEffects.TryGetValue(name, out var x) ? x : string.Empty;
+                    var eff = this.RuneEffectText(name);
                     if (ImGui.Selectable($"{name}  —  {eff}"))
                         rows.Add(new RuneChainEntry { Rune = name, LootMult = 1f });
                 }

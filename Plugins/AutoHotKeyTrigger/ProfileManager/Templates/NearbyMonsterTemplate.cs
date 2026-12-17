@@ -50,6 +50,7 @@ namespace AutoHotKeyTrigger.ProfileManager.Templates
             if (!friendly)
             {
                 ImGui.SameLine();
+                ImGui.AlignTextToFramePadding();
                 ImGui.Text(AhkText.T("template.near_them_of", "near them of"));
                 ImGui.SameLine();
                 ImGui.SetNextItemWidth(ImGui.GetFontSize() * 10);

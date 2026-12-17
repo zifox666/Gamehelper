@@ -4,6 +4,7 @@
 
 namespace SimpleBars
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.IO;
@@ -565,7 +566,7 @@ AfterBars:
                 {
                     ptr.AddRectFilled(bgTopLeft, bgBottomRight, ImGuiHelper.Color(healthbarConfig.TextBackgroundColor));
                 }
-                ptr.AddText(drawPos, ImGuiHelper.Color(healthbarConfig.TextColor), text);
+                ptr.AddLabel(drawPos, ImGuiHelper.Color(healthbarConfig.TextColor), text);
             }
         }
 

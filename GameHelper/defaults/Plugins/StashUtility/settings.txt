@@ -1,0 +1,231 @@
+{
+  "ExpertWaystoneMode": false,
+  "EnableWaystoneManager": true,
+  "EnableTabletManager": true,
+  "QuickTablets": {
+    "Enabled": true,
+    "Type": "",
+    "RarityIndex": 2,
+    "MinMods": 0,
+    "MinimumWanted": 1,
+    "RequireAll": false,
+    "Wanted": {
+      "TowerRitualAdditionalReroll": 1,
+      "TowerRitualRerollCostIncrease": 0,
+      "TowerRitualDeferCostIncrease": 0
+    },
+    "Required": [],
+    "Excluded": []
+  },
+  "EnableTabletUI": true,
+  "DisableBadTabletHighlight": false,
+  "ShowOverlayInBackground": false,
+  "PathString": "2,0,0,0,1,1,45,0,1",
+  "MinTier": 15,
+  "FilterMaxRevives": false,
+  "MaxRevivesAvailable": 0,
+  "FilterMinItemRarity": false,
+  "MinItemRarity": 0,
+  "FilterMaxItemRarity": false,
+  "MaxItemRarity": 200,
+  "FilterMinPackSize": false,
+  "MinPackSize": 0,
+  "FilterMaxPackSize": false,
+  "MaxPackSize": 100,
+  "FilterMinMonsterRarity": false,
+  "MinMonsterRarity": 0,
+  "FilterMaxMonsterRarity": false,
+  "MaxMonsterRarity": 100,
+  "FilterMinMonsterEffectiveness": false,
+  "MinMonsterEffectiveness": 0,
+  "FilterMaxMonsterEffectiveness": false,
+  "MaxMonsterEffectiveness": 100,
+  "FilterMinWaystoneDropChance": false,
+  "MinWaystoneDropChance": 0,
+  "FilterMaxWaystoneDropChance": false,
+  "MaxWaystoneDropChance": 300,
+  "FilterMinExplicitMods": true,
+  "MinExplicitMods": 6,
+  "FilterMaxExplicitMods": false,
+  "MaxExplicitMods": 10,
+  "FilterGreatRarity": false,
+  "MinGreatRarity": 30,
+  "FilterGreatPackSize": false,
+  "MinGreatPackSize": 20,
+  "FilterGreatMonstRarity": false,
+  "MinGreatMonstRarity": 20,
+  "FilterGreatEffect": false,
+  "MinGreatEffect": 15,
+  "FilterGreatDropChance": false,
+  "MinGreatDropChance": 120,
+  "FilterGreatExplicitMods": false,
+  "MinGreatExplicitMods": 0,
+  "FilterGreatMaxExplicitMods": false,
+  "MaxGreatExplicitMods": 10,
+  "GreatIndicatorPosition": 0,
+  "GreatIndicatorSize": 20.0,
+  "FilterTabletGreat": false,
+  "MinTabletGoodMods": 2,
+  "MinTabletGoodModsToHighlight": 1,
+  "GoodColor": {
+    "X": 0.0,
+    "Y": 0.85,
+    "Z": 1.0,
+    "W": 1.0
+  },
+  "BadColor": {
+    "X": 1.0,
+    "Y": 0.25,
+    "Z": 0.0,
+    "W": 1.0
+  },
+  "TabletGoodColor": {
+    "X": 0.85,
+    "Y": 0.2,
+    "Z": 1.0,
+    "W": 1.0
+  },
+  "TabletBadColor": {
+    "X": 0.75,
+    "Y": 0.0,
+    "Z": 0.15,
+    "W": 1.0
+  },
+  "NeutralColor": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 0.0,
+    "W": 0.7
+  },
+  "NormalRarityColor": {
+    "X": 0.8,
+    "Y": 0.8,
+    "Z": 0.8,
+    "W": 1.0
+  },
+  "MagicRarityColor": {
+    "X": 0.4,
+    "Y": 0.6,
+    "Z": 1.0,
+    "W": 1.0
+  },
+  "RareRarityColor": {
+    "X": 1.0,
+    "Y": 0.85,
+    "Z": 0.0,
+    "W": 1.0
+  },
+  "ColorGreat": {
+    "X": 0.039215688,
+    "Y": 0.83137256,
+    "Z": 0.02745098,
+    "W": 1.0
+  },
+  "TabletColorGreat": {
+    "X": 1.0,
+    "Y": 0.78431374,
+    "Z": 0.0,
+    "W": 1.0
+  },
+  "BorderThickness": 3.0,
+  "BorderMargin": 4.0,
+  "RarityIndicatorSize": 10.0,
+  "ShowRarityBorder": true,
+  "ShowModBorder": true,
+  "ShowTabletModBorder": true,
+  "HideNormalWaystones": false,
+  "FrameStyleBad": 0,
+  "FrameStyleGood": 0,
+  "ScanStartOffset": 32,
+  "ScanEndOffset": 1536,
+  "RedTakesPriority": true,
+  "RequireAllGoodMods": false,
+  "FilterBadModsOnlyOnHighlighted": false,
+  "GoodModPatterns": [],
+  "BadModPatterns": [
+    "MapSpreadBurningGround"
+  ],
+  "TabletGoodModPatterns": [],
+  "TabletBadModPatterns": [],
+  "TabletGodModPatterns": [],
+  "TabletModRequiredMinRolls": {},
+  "MinGoodModsToIgnoreBad": 3,
+  "EnableJewelManager": true,
+  "MinJewelGoodModsToHighlight": 1,
+  "FilterJewelGreat": false,
+  "MinJewelGoodMods": 2,
+  "JewelGoodColor": {
+    "X": 0.0,
+    "Y": 1.0,
+    "Z": 0.4,
+    "W": 1.0
+  },
+  "JewelBadColor": {
+    "X": 1.0,
+    "Y": 0.2,
+    "Z": 0.2,
+    "W": 1.0
+  },
+  "JewelColorGreat": {
+    "X": 1.0,
+    "Y": 0.84,
+    "Z": 0.0,
+    "W": 1.0
+  },
+  "JewelGoodModPatterns": [],
+  "JewelBadModPatterns": [],
+  "JewelModRequiredMinRolls": {},
+  "JewelCategoryGroups": {},
+  "EnableDebugProbe": false,
+  "EnableMerchantPurchasePanel": true,
+  "TabletProfiles": {
+    "Breach Tablet": {
+      "GoodModPatterns": [],
+      "BadModPatterns": [],
+      "GodModPatterns": [],
+      "ModRequiredMinRolls": {}
+    },
+    "Expedition Tablet": {
+      "GoodModPatterns": [],
+      "BadModPatterns": [],
+      "GodModPatterns": [],
+      "ModRequiredMinRolls": {}
+    },
+    "Delirium Tablet": {
+      "GoodModPatterns": [],
+      "BadModPatterns": [],
+      "GodModPatterns": [],
+      "ModRequiredMinRolls": {}
+    },
+    "Ritual Tablet": {
+      "GoodModPatterns": [],
+      "BadModPatterns": [],
+      "GodModPatterns": [],
+      "ModRequiredMinRolls": {}
+    },
+    "Irradiated Tablet": {
+      "GoodModPatterns": [],
+      "BadModPatterns": [],
+      "GodModPatterns": [],
+      "ModRequiredMinRolls": {}
+    },
+    "Overseer Tablet": {
+      "GoodModPatterns": [],
+      "BadModPatterns": [],
+      "GodModPatterns": [],
+      "ModRequiredMinRolls": {}
+    },
+    "Abyss Tablet": {
+      "GoodModPatterns": [],
+      "BadModPatterns": [],
+      "GodModPatterns": [],
+      "ModRequiredMinRolls": {}
+    },
+    "Temple Tablet": {
+      "GoodModPatterns": [],
+      "BadModPatterns": [],
+      "GodModPatterns": [],
+      "ModRequiredMinRolls": {}
+    }
+  }
+}

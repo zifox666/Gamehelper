@@ -310,6 +310,12 @@
         }
 
         /// <summary>
+        /// Gets a number that changes whenever the font atlas is rebuilt. Every ImFontPtr obtained
+        /// under an older generation is invalid.
+        /// </summary>
+        public int FontGeneration { get; private set; }
+
+        /// <summary>
         /// Enable or disable the vsync on the overlay.
         /// You can either use the <see cref="FPSLimit"/> or <see cref="VSync"/>.
         /// VSync will be given the preference if both are set.
@@ -569,6 +575,7 @@
             {
                 while (this.fontUpdates.TryDequeue(out var update))
                 {
+                    this.FontGeneration++;
                     this.renderer.UpdateFontTexture(update);
                 }
             }

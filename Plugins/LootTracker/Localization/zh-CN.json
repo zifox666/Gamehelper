@@ -40,7 +40,7 @@
   "lt.status_idle": "空闲",
   "lt.status_label": "状态：{0}",
   "lt.items_cached": "已缓存物品：{0}",
-  "lt.divine_rate": "1 Divine = {0:F2} Exalted",
+  "lt.divine_rate": "1 神圣石 = {0:F2} 崇高石",
   "lt.refresh_now": "立即刷新",
   "lt.league_hint": "价格将严格按此 poe.ninja 联盟获取。",
   "lt.custom_league": "手动输入联盟名称",

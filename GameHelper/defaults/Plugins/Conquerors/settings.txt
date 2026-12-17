@@ -1,0 +1,4 @@
+{
+  "AnnotateCards": true,
+  "ShowMatchups": true
+}

@@ -1,5 +1,6 @@
 ﻿namespace Atlas
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.Linq;
@@ -236,7 +237,7 @@
             }
 
             bool filtering = FindActive || !string.IsNullOrWhiteSpace(Settings.SearchQuery);
-            ImGui.TextColored(filtering ? new Vector4(0.5f, 0.9f, 0.5f, 1f) : new Vector4(0.75f, 0.75f, 0.75f, 1f),
+            ImGui.TextColored(filtering ? new Vector4(0.5f, 0.9f, 0.5f, 1f) : ImGuiTheme.TextMuted,
                 filtering
                     ? this.LF("atlas.find.found", "{0} maps found", findFoundMaps)
                     : this.LF("atlas.find.open_maps", "{0} maps not completed on this Atlas", findOpenMaps));
@@ -315,7 +316,7 @@
                     ImGuiHelper.ToolTip(d);
                 ImGui.SameLine();
                 if (count > 0)
-                    ImGui.TextColored(new Vector4(0.5f, 0.9f, 0.5f, 1f), countText);
+                    ImGui.TextColored(ImGuiTheme.Success, countText);
                 else
                     ImGui.TextDisabled(countText);
 
@@ -635,17 +636,6 @@
             ImGui.SeparatorText(this.L("atlas.map_name_language", "Map name language"));
             DrawLanguageCombo();
             Hint("atlas.language_short", "Auto follows GameHelper's language; pick one to match your game client.");
-            if (ImGui.Checkbox(this.L("atlas.universal_font", "Universal font (render map names in any language)"), ref Settings.UniversalFont))
-            {
-                if (Settings.UniversalFont)
-                    UniversalFont.Apply(DllDirectory);
-                else
-                    UniversalFont.Restore();
-            }
-            ImGuiHelper.ToolTip(this.L("atlas.universal_font_hint", "Loads the plugin's bundled DejaVuSans + GNU Unifont into the overlay so " +
-                "any-language map names render without configuring a font in GameHelper. Affects the whole overlay; " +
-                "turning it off restores GameHelper's configured font."));
-            Hint("atlas.universal_font_short", "Bundled font so names in any language render. Affects the whole overlay.");
 
             ImGui.Spacing();
             ImGui.SeparatorText(this.L("atlas.size_position", "Size and position"));

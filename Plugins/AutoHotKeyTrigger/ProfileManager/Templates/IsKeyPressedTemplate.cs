@@ -25,6 +25,7 @@ namespace AutoHotKeyTrigger.ProfileManager.Templates
         /// </returns>
         public static string Add()
         {
+            ImGui.AlignTextToFramePadding();
             ImGui.Text(AhkText.T("template.user_pressed", "User has pressed"));
             ImGui.SameLine();
             ImGuiHelper.NonContinuousEnumComboBox(AhkText.Label("rule.key", "Key", "IsKeyPressedTemplate"), ref pressedKey);

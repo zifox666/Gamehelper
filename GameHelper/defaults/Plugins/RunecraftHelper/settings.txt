@@ -1,0 +1,145 @@
+{
+  "League": "Conquerors of Wraeclast",
+  "LeaguePinned": true,
+  "UseCustomLeague": false,
+  "CacheTtlMinutes": 60,
+  "ColorMode": 1,
+  "OverlayXOffset": 0.0,
+  "DisplayCurrency": 0,
+  "ShowGlowRunes": true,
+  "RuneChainBaseMonsterEx": 30.0,
+  "RuneChainWeights": [
+    {
+      "Rune": "Opulent",
+      "LootMult": 1.35,
+      "Avoid": false
+    },
+    {
+      "Rune": "Bond",
+      "LootMult": 1.25,
+      "Avoid": false
+    },
+    {
+      "Rune": "Power",
+      "LootMult": 1.35,
+      "Avoid": false
+    },
+    {
+      "Rune": "Time",
+      "LootMult": 1.18,
+      "Avoid": false
+    },
+    {
+      "Rune": "Death",
+      "LootMult": 1.27,
+      "Avoid": false
+    },
+    {
+      "Rune": "Rebirth",
+      "LootMult": 1.1,
+      "Avoid": false
+    },
+    {
+      "Rune": "Wisdom",
+      "LootMult": 0.95,
+      "Avoid": true
+    },
+    {
+      "Rune": "Oath",
+      "LootMult": 1.15,
+      "Avoid": false
+    },
+    {
+      "Rune": "Bait",
+      "LootMult": 1.0,
+      "Avoid": true
+    },
+    {
+      "Rune": "Life",
+      "LootMult": 1.05,
+      "Avoid": false
+    },
+    {
+      "Rune": "Soul",
+      "LootMult": 1.05,
+      "Avoid": false
+    }
+  ],
+  "RuneChainDefaultsVersion": 2,
+  "RuneChainRarityPerRemnantPct": 50.0,
+  "RuneChainBuggedComboSockets": 4,
+  "ExpPlaystyle": 0,
+  "ExpRushChestEx": 10.0,
+  "ExpRushLogbookChestEx": 50.0,
+  "ExpAutoReplanOnReroll": true,
+  "RerollAdviceEnabled": true,
+  "RerollBelowDivine": 1.0,
+  "RerollMaxSockets": 5,
+  "RerollKeepRunes": "Opulent,Power,Bond,Death,Time,Rebirth",
+  "ShowWindow": false,
+  "ShowMonolithRewards": false,
+  "MonolithRewardsMinExalted": 0.0,
+  "MonolithHighlightThreshold": 0.0,
+  "DrawMonolithValueOnMap": true,
+  "ShowChosenRuneOnMap": true,
+  "ShowHoleCountOnMap": false,
+  "ShowExpeditionDebug": false,
+  "ShowExpeditionGridValue": false,
+  "ShowExpeditionGates": false,
+  "ShowExpeditionProps": false,
+  "ExpGateFloodMaxRadius": 36,
+  "ExpGateFloodMaxCells": 1200,
+  "ExpGateDiskRadius": 7,
+  "ShowExpeditionHeatmap": false,
+  "ShowExpeditionHeatmapMarkers": false,
+  "ExpHeatmapRadius": 70,
+  "ShowExpeditionSpine": false,
+  "ExpLogPlanner": true,
+  "ShowExpeditionPlanner": true,
+  "ExpPlannerRunHotkeyEnabled": true,
+  "ExpPlannerRunHotkey": 160,
+  "ExpPlacementDistancePct": 0,
+  "ExpBlastRadiusPct": 0,
+  "ExpCoverMarginPct": 20,
+  "ExpTotalChargesManual": 15,
+  "ExpMonolithMinEx": 0.0,
+  "ExpMonolithMinSockets": 7,
+  "ExpPropRules": [
+    {
+      "PathContains": "ExplodingFill",
+      "Radius": 55.0,
+      "Enabled": true
+    },
+    {
+      "PathContains": "Objects/OilWell",
+      "Radius": 112.0,
+      "Enabled": true
+    },
+    {
+      "PathContains": "Objects/FaridunExplosive",
+      "Radius": 74.0,
+      "Enabled": true
+    }
+  ],
+  "ExpPropRulesVersion": 2,
+  "ExpRewardWeights": {},
+  "ExpBuffProfiles": [
+    {
+      "Name": "Default",
+      "Weights": {}
+    }
+  ],
+  "ExpActiveBuffProfile": "Default",
+  "ExpTargetProfiles": [
+    {
+      "Name": "Default",
+      "Weights": {}
+    }
+  ],
+  "ExpActiveTargetProfile": "Default",
+  "ExpMinMarkersPerSpareCharge": 2,
+  "ExpMarkerWeightWhite": 10,
+  "ExpMarkerWeightMagic": 30,
+  "ExpMarkerWeightGold": 60,
+  "ExpMarkerWeightLogbook": 100
+}

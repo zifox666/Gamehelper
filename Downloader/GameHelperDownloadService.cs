@@ -436,7 +436,7 @@ namespace Downloader
 
             var pluginsJson = Path.Combine(targetDir, "configs", "plugins.json");
 
-            if (!File.Exists(pluginsJson))
+            if (!File.Exists(pluginsJson) && !File.Exists(Path.Combine(targetDir, "defaults", "plugins.json")))
 
             {
 

@@ -138,5 +138,19 @@
   "game_process.done": "Done",
   "game_process.retry_or_delay": "Retry or Delay Selection",
   "overlay_killer.title": "Player Vs Player (PVP) Detected",
-  "overlay_killer.message": "Please don't cheat in PvP mode. GameHelper was not created for PvP cheating. Overlay will close in {0} seconds."
+  "overlay_killer.message": "Please don't cheat in PvP mode. GameHelper was not created for PvP cheating. Overlay will close in {0} seconds.",
+  "perf.title": "Performance",
+  "perf.memory": "Memory: {0} MB",
+  "perf.event_coroutines": "Event coroutines: {0}",
+  "perf.tick_coroutines": "Tick coroutines: {0}",
+  "perf.entities": "Entities: {0}",
+  "perf.awake": "Awake: {0}",
+  "perf.useless": "Useless awake: {0}",
+  "perf.average": "Average of last {0} s",
+  "perf.reset": "Reset",
+  "perf.current_frame": "Current Frame Only",
+  "perf.count": "Count",
+  "perf.name": "Name",
+  "perf.avg_call": "Avg (Call)",
+  "perf.avg_frame": "Avg (Frame)"
 }

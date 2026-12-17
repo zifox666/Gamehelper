@@ -1,5 +1,6 @@
 namespace RunecraftHelper
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.IO;
@@ -424,14 +425,13 @@ namespace RunecraftHelper
                     foreach (var part in parts) wide += part.Width;
                     var ts = new Vector2(wide, fontPx);
                     var at = new Vector2(screen.X - (wide * 0.5f), priceTopY);
-                    dl.AddRectFilled(at - pad, at + ts + pad, monoBg, 2f);
+                    dl.AddPlate(at - pad, at + ts + pad, monoBg);
 
                     float penX = at.X;
                     foreach (var part in parts)
                     {
                         var origin = new Vector2(penX, at.Y);
-                        dl.AddText(font, fontPx, origin + new Vector2(1f, 1f), ColorShadow, part.Text);
-                        dl.AddText(font, fontPx, origin, part.Col, part.Text);
+                        dl.AddLabel(fontPx, origin, part.Col, part.Text);
                         penX += part.Width;
                     }
                 }
@@ -444,9 +444,8 @@ namespace RunecraftHelper
                     var names = string.Join(" | ", v.GlowRuneLabels);
                     var ts = ImGui.CalcTextSize(names) * k;
                     var at = new Vector2(screen.X - (ts.X * 0.5f), priceTopY - fontPx - 3f);
-                    dl.AddRectFilled(at - pad, at + ts + pad, monoBg, 2f);
-                    dl.AddText(font, fontPx, at + new Vector2(1f, 1f), ColorShadow, names);
-                    dl.AddText(font, fontPx, at, glowCol, names);
+                    dl.AddPlate(at - pad, at + ts + pad, monoBg);
+                    dl.AddLabel(fontPx, at, glowCol, names);
                 }
             }
         }
@@ -472,19 +471,17 @@ namespace RunecraftHelper
             // as recipe tables are expanded/collapsed. The constraint keeps width sane and caps height so a
             // long list can't run off-screen (it scrolls past the cap instead).
             ImGui.SetNextWindowSizeConstraints(new Vector2(260, 0), new Vector2(640, 900));
-            if (ImGui.Begin("Monolith Rewards", ImGuiWindowFlags.AlwaysAutoResize))
+            if (UiWindow.Begin(this.Loc.Title("mono.window_title", "Monolith Rewards", "RunecraftMonolithRewards"), ImGuiWindowFlags.AlwaysAutoResize))
             {
                 // Only shown when an 8+ hole monolith is in the area: that is the case still reported
                 // as wrong, it is rare enough that a reporter gets one shot at capturing it, and on
                 // every ordinary map the button would just be clutter.
                 if (this.HasBigMonolith())
                 {
-                    if (ImGui.Button("Copy for bug report")) this.OpenBugReport(null);
+                    if (ImGui.Button(this.L("bug.copy_for_report", "Copy for bug report"))) this.OpenBugReport(null);
                     if (ImGui.IsItemHovered())
                         ImGui.SetTooltip(
-                            "An 8+ hole monolith is nearby. Open its Runeshape Combinations panel\n" +
-                            "first, then press this: with the panel open, the report can compare\n" +
-                            "the game's own recipe list against ours.");
+                            this.L("bug.copy_for_report_hint", "An 8+ hole monolith is nearby. Open its Runeshape Combinations panel\nfirst, then press this: with the panel open, the report can compare\nthe game's own recipe list against ours."));
                     ImGui.Separator();
                 }
 
@@ -530,13 +527,13 @@ namespace RunecraftHelper
                     string panelMark = v.PanelOpen ? "▶ " : string.Empty;
                     if (v.IsRerolled && v.Candidates.Count > 0)
                         // Sealed: recipe locked — show the one reward + its value, not "best of N".
-                        hdr = $"{panelMark}[locked] {v.Candidates[0].Reward}  ·  {v.Distance:F0}  ·  {this.FormatPriceShort(best)}###m{v.EntityId}";
+                        hdr = $"{panelMark}{this.L("mono.locked", "[locked]")} {v.Candidates[0].Reward}  ·  {v.Distance:F0}  ·  {this.FormatPriceShort(best)}###m{v.EntityId}";
                     else if (v.IsUnique)
-                        hdr = $"{panelMark}Unique Monolith  ·  {v.HoleCount} holes  ·  {v.Distance:F0}  ·  best {this.FormatPriceShort(best)}###m{v.EntityId}";
+                        hdr = $"{panelMark}{this.L("mono.unique", "Unique Monolith")}  ·  {this.LF("mono.holes", "{0} holes", v.HoleCount)}  ·  {v.Distance:F0}  ·  {this.LF("mono.best", "best {0}", this.FormatPriceShort(best))}###m{v.EntityId}";
                     else if (v.AnchorIdx >= 0)
-                        hdr = $"{panelMark}{v.AnchorName}  ·  hole {v.AnchorPos + 1}/{v.HoleCount}  ·  {v.Distance:F0}  ·  best {this.FormatPriceShort(best)}###m{v.EntityId}";
+                        hdr = $"{panelMark}{v.AnchorName}  ·  {this.LF("mono.hole_pos", "hole {0}/{1}", v.AnchorPos + 1, v.HoleCount)}  ·  {v.Distance:F0}  ·  {this.LF("mono.best", "best {0}", this.FormatPriceShort(best))}###m{v.EntityId}";
                     else
-                        hdr = $"{panelMark}(anchor ?)  ·  {v.HoleCount} holes  ·  {v.Distance:F0}###m{v.EntityId}";
+                        hdr = $"{panelMark}{this.L("mono.anchor_unknown", "(anchor ?)")}  ·  {this.LF("mono.holes", "{0} holes", v.HoleCount)}  ·  {v.Distance:F0}###m{v.EntityId}";
 
                     if (v.RerollAdvised)
                         hdr = hdr.Replace("###m", $"  ·  {this.L("mono.reroll_tag", "[roll]")} {v.RerollReason}###m");
@@ -551,7 +548,7 @@ namespace RunecraftHelper
 
                     if (v.AnchorIdx < 0 && !v.IsUnique && !(v.IsRerolled && v.Candidates.Count > 0))
                     {
-                        ImGui.TextDisabled("  anchor not resolved (station unavailable)");
+                        ImGui.TextDisabled(this.L("mono.anchor_unresolved", "anchor not resolved (station unavailable)"));
                         continue;
                     }
 
@@ -561,10 +558,10 @@ namespace RunecraftHelper
                             ImGuiTableFlags.RowBg | ImGuiTableFlags.Borders | ImGuiTableFlags.SizingStretchProp,
                             new Vector2(430f, 0f)))
                     {
-                        ImGui.TableSetupColumn("Reward", ImGuiTableColumnFlags.WidthStretch);
+                        ImGui.TableSetupColumn(this.L("col.reward", "Reward"), ImGuiTableColumnFlags.WidthStretch);
                         ImGui.TableSetupColumn("x", ImGuiTableColumnFlags.WidthFixed, 26f);
-                        ImGui.TableSetupColumn("Unit, " + this.DisplayCurrencySuffix(), ImGuiTableColumnFlags.WidthFixed, 58f);
-                        ImGui.TableSetupColumn("Total, " + this.DisplayCurrencySuffix(), ImGuiTableColumnFlags.WidthFixed, 62f);
+                        ImGui.TableSetupColumn(this.L("col.unit", "Unit, ") + this.DisplayCurrencySuffix(), ImGuiTableColumnFlags.WidthFixed, 58f);
+                        ImGui.TableSetupColumn(this.L("col.total", "Total, ") + this.DisplayCurrencySuffix(), ImGuiTableColumnFlags.WidthFixed, 62f);
                         ImGui.TableHeadersRow();
 
                         int shown = 0;
@@ -600,7 +597,7 @@ namespace RunecraftHelper
                         {
                             ImGui.TableNextRow();
                             ImGui.TableSetColumnIndex(0);
-                            ImGui.TextDisabled("(nothing above threshold)");
+                            ImGui.TextDisabled(this.L("mono.nothing_above", "(nothing above threshold)"));
                         }
 
                         ImGui.EndTable();
@@ -620,7 +617,7 @@ namespace RunecraftHelper
         private void DrawMonolithDebugWindow()
         {
             ImGui.SetNextWindowSize(new Vector2(680, 460), ImGuiCond.FirstUseEver);
-            if (!ImGui.Begin("Monolith Debug###RunecraftMonolithDebug"))
+            if (!UiWindow.Begin("Monolith Debug###RunecraftMonolithDebug"))
             {
                 ImGui.End();
                 return;
@@ -733,7 +730,7 @@ namespace RunecraftHelper
         private void DrawOverlayRowsDebugWindow()
         {
             ImGui.SetNextWindowSize(new Vector2(640, 320), ImGuiCond.FirstUseEver);
-            if (!ImGui.Begin("Overlay Rows Debug###RunecraftOverlayRowsDebug"))
+            if (!UiWindow.Begin("Overlay Rows Debug###RunecraftOverlayRowsDebug"))
             {
                 ImGui.End();
                 return;

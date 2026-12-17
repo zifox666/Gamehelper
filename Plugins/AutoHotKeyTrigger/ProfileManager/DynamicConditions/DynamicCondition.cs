@@ -4,6 +4,7 @@
 
 namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions
 {
+    using GameHelper.Ui;
     using System;
     using System.Linq.Dynamic.Core;
     using System.Numerics;
@@ -19,9 +20,9 @@ namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions
     /// </summary>
     public class DynamicCondition
     {
-        private static readonly Vector4 ConditionSuccess = new(0, 255, 0, 255);
-        private static readonly Vector4 ConditionFailure = new(255, 255, 0, 255);
-        private static readonly Vector4 CodeCompileFailure = new(255, 0, 0, 255);
+        private static readonly Vector4 ConditionSuccess = ImGuiTheme.Success;
+        private static readonly Vector4 ConditionFailure = ImGuiTheme.Warning;
+        private static readonly Vector4 CodeCompileFailure = ImGuiTheme.Danger;
         private static readonly DynamicCondition ConfigurationInstance = new("");
 
         private static Lazy<DynamicConditionState> state = null!;
@@ -200,7 +201,7 @@ namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions
             {
                 ImGui.Text(AhkText.T("condition.expression", "Expression:"));
                 ImGui.SameLine();
-                ImGui.TextColored(new Vector4(255, 255, 0, 255), $"{this.conditionSource.Replace("\n", " ").Trim()}");
+                ImGui.TextColored(ImGuiTheme.Warning, $"{this.conditionSource.Replace("\n", " ").Trim()}");
                 ImGui.SameLine();
                 ImGui.Text(AhkText.F("condition.errors", "(Errors {0})", this.exceptionCounter));
                 return;
@@ -230,7 +231,7 @@ namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions
                 var label = paused
                     ? AhkText.T("condition.paused", "(Game paused)")
                     : result ? AhkText.T("condition.true", "(true)") : AhkText.T("condition.false", "(false)");
-                ImGui.TextColored(result ? new Vector4(0, 1, 0, 1) : new Vector4(1, 0, 0, 1), label);
+                ImGui.TextColored(result ? ImGuiTheme.Success : ImGuiTheme.Danger, label);
                 if (expanded && !string.IsNullOrEmpty(this.lastException))
                 {
                     ImGui.TextColored(CodeCompileFailure, this.lastException);

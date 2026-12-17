@@ -23,6 +23,7 @@ namespace AutoHotKeyTrigger.ProfileManager.Templates
         /// </returns>
         public static string Add()
         {
+            ImGui.AlignTextToFramePadding();
             ImGui.Text(AhkText.T("template.flask", "Flask"));
             ImGui.SameLine();
             ImGui.SetNextItemWidth(ImGui.GetFontSize() * 3);

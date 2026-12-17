@@ -4,6 +4,7 @@
 
 namespace Conquerors
 {
+    using GameHelper.Ui;
     using GameHelper;
     using GameHelper.Plugin;
     using GameHelper.RemoteEnums;
@@ -20,7 +21,10 @@ namespace Conquerors
     public sealed partial class ConquerorsCore : PCore<ConquerorsSettings>
     {
         private readonly BattleReader reader = new();
-        private string SettingsPath => Path.Join(this.DllDirectory, "config", "settings.txt");
+        private string SettingsPath => this.get_plugin_config();
+
+        // Where versions up to 1.5.20 stored it; read once, then saved to the user profile.
+        private string LegacySettingsPath => Path.Join(this.DllDirectory, "config", "settings.txt");
         private nint mapAddress;
         private nint playerAddress;
         private long nextRead;
@@ -33,9 +37,10 @@ namespace Conquerors
         public override void OnEnable(bool isGameOpened)
         {
             this.Reset();
-            if (File.Exists(this.SettingsPath))
+            var path = File.Exists(this.SettingsPath) ? this.SettingsPath : this.LegacySettingsPath;
+            if (File.Exists(path))
             {
-                this.Settings = JsonConvert.DeserializeObject<ConquerorsSettings>(File.ReadAllText(this.SettingsPath)) ?? new();
+                this.Settings = JsonConvert.DeserializeObject<ConquerorsSettings>(File.ReadAllText(path)) ?? new();
             }
         }
 
@@ -43,7 +48,6 @@ namespace Conquerors
 
         public override void SaveSettings()
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(this.SettingsPath)!);
             File.WriteAllText(this.SettingsPath, JsonConvert.SerializeObject(this.Settings, Formatting.Indented));
         }
 
@@ -63,7 +67,7 @@ namespace Conquerors
             ImGui.Separator();
             ImGui.Spacing();
             ImGui.PushTextWrapPos();
-            ImGui.TextColored(new System.Numerics.Vector4(1f, 1f, 0f, 1f), this.PluginText.T("settings.about.credit",
+            ImGui.TextColored(ImGuiTheme.Warning, this.PluginText.T("settings.about.credit",
                 "Most of the Conquerors UI was recreated from Arsenic's plugin for OriathHub."));
             ImGui.PopTextWrapPos();
         }

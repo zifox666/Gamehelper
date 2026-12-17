@@ -1,5 +1,6 @@
 namespace Autopot
 {
+    using GameHelper.Ui;
     using System;
     using System.Diagnostics;
     using System.IO;
@@ -310,6 +311,7 @@ namespace Autopot
         {
             ImGui.Checkbox($"##en{sliderId}", ref enabled);
             ImGui.SameLine();
+            ImGui.AlignTextToFramePadding();
             ImGui.Text(this.L("autopot.logout_at", "Logout at"));
             ImGui.SameLine();
             ImGui.SetNextItemWidth(180);
@@ -320,6 +322,7 @@ namespace Autopot
         {
             ImGui.Checkbox($"##en{id}", ref enabled);
             ImGui.SameLine();
+            ImGui.AlignTextToFramePadding();
             ImGui.Text(label);
             ImGui.SameLine();
             var tmp = key;
@@ -331,25 +334,25 @@ namespace Autopot
         {
             bool vigem = InputDeviceStatus.IsViGEmBusInstalled();
             if (vigem)
-                ImGui.TextColored(new Vector4(0.3f, 1f, 0.3f, 1f), this.L("autopot.vigem.installed", "ViGEmBus: Installed"));
+                ImGui.TextColored(ImGuiTheme.Success, this.L("autopot.vigem.installed", "ViGEmBus: Installed"));
             else
             {
-                ImGui.TextColored(new Vector4(1f, 0.35f, 0.35f, 1f), this.L("autopot.vigem.not_installed", "ViGEmBus: Not installed"));
+                ImGui.TextColored(ImGuiTheme.Danger, this.L("autopot.vigem.not_installed", "ViGEmBus: Not installed"));
                 ImGui.SameLine();
                 if (ImGui.SmallButton(this.L("autopot.download", "[Download]")))
                     System.Diagnostics.Process.Start(new ProcessStartInfo(InputDeviceStatus.ViGEmDownloadLink) { UseShellExecute = true });
             }
 
             if (InputDeviceStatus.IsControllerConnected())
-                ImGui.TextColored(new Vector4(0.3f, 1f, 0.3f, 1f), this.L("autopot.controller.detected", "Controller: Detected"));
+                ImGui.TextColored(ImGuiTheme.Success, this.L("autopot.controller.detected", "Controller: Detected"));
             else
-                ImGui.TextColored(new Vector4(0.6f, 0.6f, 0.6f, 1f), this.L("autopot.controller.not_detected", "Controller: Not detected"));
+                ImGui.TextColored(ImGuiTheme.TextMuted, this.L("autopot.controller.not_detected", "Controller: Not detected"));
 
             ImGui.Spacing();
             if (Core.GHSettings.EnableControllerMode)
-                ImGui.TextColored(new Vector4(1f, 0.75f, 0.2f, 1f), this.L("autopot.ui.controller", "PoE2 UI: Controller mode"));
+                ImGui.TextColored(ImGuiTheme.Warning, this.L("autopot.ui.controller", "PoE2 UI: Controller mode"));
             else
-                ImGui.TextColored(new Vector4(0.6f, 0.6f, 0.6f, 1f), this.L("autopot.ui.keyboard", "PoE2 UI: Keyboard mode"));
+                ImGui.TextColored(ImGuiTheme.TextMuted, this.L("autopot.ui.keyboard", "PoE2 UI: Keyboard mode"));
             ImGuiHelper.ToolTip(this.L("autopot.ui.mode_hint", "In controller mode PoE2 ignores keyboard events — enable Controller bypass below."));
 
             ImGui.Spacing();
@@ -361,9 +364,9 @@ namespace Autopot
             {
                 ImGui.Spacing();
                 if (_vigemReady)
-                    ImGui.TextColored(new Vector4(0.3f, 1f, 0.3f, 1f), $"ViGEm: {_vigemStatus}");
+                    ImGui.TextColored(ImGuiTheme.Success, $"ViGEm: {_vigemStatus}");
                 else
-                    ImGui.TextColored(new Vector4(1f, 0.4f, 0.4f, 1f),
+                    ImGui.TextColored(ImGuiTheme.Danger,
                         $"ViGEm: {(_vigemStatus.Length > 0 ? _vigemStatus : this.L("autopot.initializing", "Initializing..."))}");
 
                 ImGui.Spacing();
@@ -406,22 +409,21 @@ namespace Autopot
             var drawList = ImGui.GetWindowDrawList();
             var bgMin = pos;
             var bgMax = new Vector2(pos.X + avail, pos.Y + barHeight);
-            drawList.AddRectFilled(bgMin, bgMax, ImGuiHelper.Color(new Vector4(0.15f, 0.15f, 0.15f, 1f)), 3f);
+            drawList.AddRectFilled(bgMin, bgMax, ImGui.GetColorU32(ImGuiCol.FrameBg));
             float fillW = avail * Math.Clamp(percent, 0, 100) / 100f;
             if (fillW > 0)
-                drawList.AddRectFilled(bgMin, new Vector2(pos.X + fillW, pos.Y + barHeight), ImGuiHelper.Color(fillColor), 3f);
+                drawList.AddRectFilled(bgMin, new Vector2(pos.X + fillW, pos.Y + barHeight), ImGuiHelper.Color(fillColor));
             var text = $"{percent}%";
             var textSize = ImGui.CalcTextSize(text);
-            drawList.AddText(new Vector2(pos.X + (avail - textSize.X) * 0.5f, pos.Y + (barHeight - textSize.Y) * 0.5f),
+            drawList.AddLabel(new Vector2(pos.X + (avail - textSize.X) * 0.5f, pos.Y + (barHeight - textSize.Y) * 0.5f),
                 ImGuiHelper.Color(new Vector4(1f, 1f, 1f, 1f)), text);
             ImGui.Dummy(new Vector2(avail, barHeight + 4f));
         }
 
         private void DrawVitalsOverlay()
         {
-            ImGui.SetNextWindowBgAlpha(0.55f);
             ImGui.SetNextWindowSize(new Vector2(220, 0), ImGuiCond.FirstUseEver);
-            if (!ImGui.Begin(this.PluginText.Title("autopot.overlay_title", "AutoPot Vitals", "AutopotVitals"),
+            if (!UiWindow.Begin(this.PluginText.Title("autopot.overlay_title", "AutoPot Vitals", "AutopotVitals"),
                     ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.AlwaysAutoResize))
             {
                 ImGui.End();

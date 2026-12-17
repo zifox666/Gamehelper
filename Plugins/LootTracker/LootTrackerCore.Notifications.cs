@@ -1,5 +1,6 @@
 namespace LootTracker
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.Numerics;
@@ -168,17 +169,16 @@ namespace LootTracker
             }
 
             ImGui.SetNextWindowPos(new Vector2(anchorX, anchorY), ImGuiCond.Always, pivot);
-            ImGui.SetNextWindowBgAlpha(Math.Clamp(this.Settings.BarOpacity, 0f, 1f) * maxAlpha);
             const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoInputs |
                 ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.AlwaysAutoResize |
                 ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoMove;
-            if (!ImGui.Begin("##loottracker_toasts", flags))
+            if (!UiWindow.Begin("##loottracker_toasts", flags, Math.Clamp(this.Settings.BarOpacity, 0f, 1f) * maxAlpha))
             {
                 ImGui.End();
                 return;
             }
 
-            ImGui.SetWindowFontScale(s);
+            UiFonts.PushScale(s);
 
             var rate = this.priceCache.DivineToExaltedRate;
             bool divineOnly = this.DivineOnly;
@@ -195,7 +195,7 @@ namespace LootTracker
                     ImGui.SameLine(0f, 5f);
                 }
 
-                ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.92f, 0.92f, 0.92f, a));
+                ImGui.PushStyleColor(ImGuiCol.Text, ImGuiTheme.TextBright with { W = a });
                 ImGui.TextUnformatted(t.Count > 1 ? $"{t.Label} x{t.Count}" : t.Label);
                 ImGui.PopStyleColor();
 
@@ -203,7 +203,7 @@ namespace LootTracker
                 if (divineOnly)
                 {
                     // +D div only (fractional, e.g. +0.5 div) — Exalted hidden by user choice.
-                    ImGui.TextColored(new Vector4(0.7f, 0.85f, 1f, a), $"+{t.TotalEx / rate:0.##} div");
+                    ImGui.TextColored(ImGuiTheme.Info with { W = a }, $"+{t.TotalEx / rate:0.##} div");
                 }
                 else
                 {
@@ -212,11 +212,12 @@ namespace LootTracker
                     if (rate > 0 && t.TotalEx >= rate * 0.05)
                     {
                         ImGui.SameLine(0f, 6f);
-                        ImGui.TextColored(new Vector4(0.7f, 0.85f, 1f, a), $"({t.TotalEx / rate:0.00} div)");
+                        ImGui.TextColored(ImGuiTheme.Info with { W = a }, $"({t.TotalEx / rate:0.00} div)");
                     }
                 }
             }
 
+            UiFonts.PopScale();
             ImGui.End();
         }
 

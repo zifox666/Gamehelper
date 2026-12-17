@@ -1,0 +1,23 @@
+{
+  "PriceSource": 1,
+  "League": "Conquerors of Wraeclast",
+  "RefreshIntervalMin": 5,
+  "DisplayCurrency": 2,
+  "ShowOverlay": true,
+  "PlayValueAlert": true,
+  "AlertMinDivine": 1.0,
+  "AlertSound": 0,
+  "DebugMode": false,
+  "DiagnosePricing": false,
+  "ForceBfsFallback": false,
+  "PriceFontScale": 1.411,
+  "PriceOffsetX": 5.0,
+  "PriceOffsetY": -5.0,
+  "PriceTextColor": {
+    "X": 1.0,
+    "Y": 0.92156863,
+    "Z": 0.54901963,
+    "W": 1.0
+  },
+  "MinDisplayExalted": 0.0
+}

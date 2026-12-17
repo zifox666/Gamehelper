@@ -1,0 +1,822 @@
+{
+  "DefaultBackgroundColor": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": 0.0,
+    "W": 0.85
+  },
+  "DefaultFontColor": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0,
+    "W": 1.0
+  },
+  "ControllerMode": false,
+  "Language": "auto",
+  "SearchQuery": "",
+  "FindContents": [],
+  "IncrementalNodeCache": true,
+  "DrawLinesSearchQuery": true,
+  "DrawSearchInRange": 1.0,
+  "DrawLinesToUniqueMaps": false,
+  "PathToLineageMaps": false,
+  "PathToArbiterMaps": false,
+  "HideCompletedMaps": true,
+  "HideNotAccessibleMaps": true,
+  "HideAvailableMaps": true,
+  "HideWhenMapWindowOpen": true,
+  "HideFailedMaps": true,
+  "ShowMapBadges": true,
+  "ShowContentCount": true,
+  "ShowContentTokens": false,
+  "ShowContentIcons": false,
+  "ContentIconSize": 32.0,
+  "ContentIconOffset": {
+    "X": 0.0,
+    "Y": 0.0
+  },
+  "ShowNodeIndex": false,
+  "CompactLabels": true,
+  "ShowFactionPanel": true,
+  "FactionLeague": "Conquerors of Wraeclast",
+  "FactionPanelCompact": true,
+  "FactionRefreshMinutes": 30,
+  "FactionPanelPos": null,
+  "HideSeaMapsWithoutMod": true,
+  "ShowBiomeBorder": false,
+  "BiomeBorderThickness": 2.0,
+  "ShowMapRating": true,
+  "ShowRitualPrediction": true,
+  "LogRitualRolls": false,
+  "ShowRitualPlanner": true,
+  "ShowHideoutRewardsWindow": false,
+  "ShowHideoutRewardLabels": true,
+  "RitualRewardFilter": "",
+  "SortRitualByPrice": false,
+  "RitualPlannerFontScale": 1.0,
+  "RitualRewardWeights": {
+    "+25% Tribute": 10,
+    "+Favours": 25,
+    "+Free Reroll": 20,
+    "+Monster Packs": 25,
+    "-Reroll Cost": 15,
+    "Chaos Orbs x2": 50,
+    "Chaos Orbs x4": 100,
+    "Chaos Orbs x8": 200,
+    "Greater Chaos Orbs": 50,
+    "Greater Exalted Orbs": 5,
+    "Divine Orb x1": 200,
+    "Divine Orbs x2": 400,
+    "Divine Orbs x5": 1000,
+    "Orbs of Annulment": 300,
+    "Perfect Orbs of Transmutation": 20,
+    "Perfect Orbs of Augmentation": 20,
+    "Perfect Regal Orbs": 200,
+    "Perfect Exalted Orbs": 1000,
+    "Perfect Chaos Orbs": 3000,
+    "Alpha's Howl": 100,
+    "Astramentis": 100,
+    "Defiance of Destiny": 50,
+    "Dream Fragments": 100,
+    "Headhunter": 25000,
+    "Kalandra's Touch": 1500,
+    "Mageblood": 10000,
+    "Original Sin": 50,
+    "Queen of the Forest": 500,
+    "Yoke of Suffering": 200,
+    "Very Rare Unique": 200,
+    "Omen: Whittling": 500,
+    "Omen: the Blessed": 500,
+    "Omen: Sanctification": 500,
+    "Omen: Sinistral Annulment": 500,
+    "Omen: Sinistral Crystallisation": 500,
+    "Omen: Sinistral Erasure": 500,
+    "Omen: Dextral Annulment": 500,
+    "Omen: Dextral Erasure": 500,
+    "Greater Exalted Orbs x2": 5,
+    "Perfect Orbs of Augmentation x2": 20,
+    "Greater Chaos Orbs x2": 100,
+    "Greater Chaos Orbs x5": 250,
+    "Greater Exalted Orbs x5": 25,
+    "Orbs of Annulment x2": 600,
+    "Perfect Orbs of Transmutation x2": 40
+  },
+  "ShowAtlasGraph": false,
+  "AtlasGraphLineColor": {
+    "X": 0.5,
+    "Y": 0.5,
+    "Z": 0.55,
+    "W": 0.5
+  },
+  "AtlasGraphThickness": 1.5,
+  "RouteLinesThroughNodes": true,
+  "PathLineThickness": 1.0,
+  "RouteArrowSpacing": 8.0,
+  "BaseWidth": 1920.0,
+  "BaseHeight": 1080.0,
+  "AnchorNudge": {
+    "X": 0.0,
+    "Y": 28.0
+  },
+  "ScaleMultiplier": 1.0,
+  "GroupNameInput": "",
+  "ContentOverrides": {},
+  "BiomeOverrides": {
+    "0": {
+      "BackgroundColor": null,
+      "BorderColor": null,
+      "FontColor": null,
+      "Show": null,
+      "Abbrev": null
+    },
+    "1": {
+      "BackgroundColor": null,
+      "BorderColor": null,
+      "FontColor": null,
+      "Show": null,
+      "Abbrev": null
+    },
+    "2": {
+      "BackgroundColor": null,
+      "BorderColor": null,
+      "FontColor": null,
+      "Show": null,
+      "Abbrev": null
+    },
+    "3": {
+      "BackgroundColor": null,
+      "BorderColor": null,
+      "FontColor": null,
+      "Show": null,
+      "Abbrev": null
+    },
+    "4": {
+      "BackgroundColor": null,
+      "BorderColor": null,
+      "FontColor": null,
+      "Show": null,
+      "Abbrev": null
+    },
+    "5": {
+      "BackgroundColor": null,
+      "BorderColor": null,
+      "FontColor": null,
+      "Show": null,
+      "Abbrev": null
+    },
+    "6": {
+      "BackgroundColor": null,
+      "BorderColor": null,
+      "FontColor": null,
+      "Show": null,
+      "Abbrev": null
+    },
+    "7": {
+      "BackgroundColor": null,
+      "BorderColor": null,
+      "FontColor": null,
+      "Show": null,
+      "Abbrev": null
+    },
+    "8": {
+      "BackgroundColor": null,
+      "BorderColor": null,
+      "FontColor": null,
+      "Show": null,
+      "Abbrev": null
+    },
+    "9": {
+      "BackgroundColor": null,
+      "BorderColor": null,
+      "FontColor": null,
+      "Show": null,
+      "Abbrev": null
+    },
+    "10": {
+      "BackgroundColor": null,
+      "BorderColor": null,
+      "FontColor": null,
+      "Show": null,
+      "Abbrev": null
+    },
+    "11": {
+      "BackgroundColor": null,
+      "BorderColor": null,
+      "FontColor": null,
+      "Show": null,
+      "Abbrev": null
+    },
+    "12": {
+      "BackgroundColor": null,
+      "BorderColor": null,
+      "FontColor": null,
+      "Show": null,
+      "Abbrev": null
+    }
+  },
+  "ShowOffscreenContentPointer": false,
+  "OffscreenPointerRange": 5.0,
+  "ContentGroups": [
+    {
+      "Name": "Expedition mods",
+      "DrawPaths": false,
+      "Contents": [
+        {
+          "ContentName": "map_expedition_explosives_+%",
+          "LineColor": {
+            "X": 0.2,
+            "Y": 0.34117648,
+            "Z": 0.9019608,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "stat:map_expedition_explosives_+%"
+        },
+        {
+          "ContentName": "map_expedition_explosion_radius_+%",
+          "LineColor": {
+            "X": 0.2,
+            "Y": 0.34117648,
+            "Z": 0.9019608,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "stat:map_expedition_explosion_radius_+%"
+        },
+        {
+          "ContentName": "map_expedition_maximum_placement_distance_+%",
+          "LineColor": {
+            "X": 0.2,
+            "Y": 0.34117648,
+            "Z": 0.9019608,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "stat:map_expedition_maximum_placement_distance_+%"
+        },
+        {
+          "ContentName": "map_expedition_twinned_elites",
+          "LineColor": {
+            "X": 0.9882353,
+            "Y": 0.9882353,
+            "Z": 0.9882353,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "stat:map_expedition_twinned_elites"
+        },
+        {
+          "ContentName": "map_expedition_saga_contains_boss",
+          "LineColor": {
+            "X": 0.99215686,
+            "Y": 0.83137256,
+            "Z": 0.0,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "stat:map_expedition_saga_contains_boss"
+        },
+        {
+          "ContentName": "map_logbook_expedition_remnants_+",
+          "LineColor": {
+            "X": 0.99215686,
+            "Y": 0.83137256,
+            "Z": 0.0,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": true,
+          "MaxHops": 25,
+          "Match": "stat:map_logbook_expedition_remnants_+"
+        },
+        {
+          "ContentName": "map_expedition2_remnants_have_at_least_x_slots",
+          "LineColor": {
+            "X": 0.99215686,
+            "Y": 0.0,
+            "Z": 0.0,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": true,
+          "MaxHops": 25,
+          "Match": "stat:map_expedition2_remnants_have_at_least_x_slots"
+        },
+        {
+          "ContentName": "map_logbook_has_at_least_1_expedition2_remnant_with_at_least_x_slots",
+          "LineColor": {
+            "X": 0.99215686,
+            "Y": 0.0,
+            "Z": 0.0,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": true,
+          "MaxHops": 25,
+          "Match": "stat:map_logbook_has_at_least_1_expedition2_remnant_with_at_least_x_slots"
+        },
+        {
+          "ContentName": "map_logbook_has_at_least_1_expedition2_remnant_with_a_power_rune",
+          "LineColor": {
+            "X": 0.99215686,
+            "Y": 0.4509804,
+            "Z": 0.0,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": true,
+          "MaxHops": 25,
+          "Match": "stat:map_logbook_has_at_least_1_expedition2_remnant_with_a_power_rune"
+        },
+        {
+          "ContentName": "map_expedition2_remnant_generation_has_x_lucky_rolls",
+          "LineColor": {
+            "X": 0.99215686,
+            "Y": 0.83137256,
+            "Z": 0.0,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": true,
+          "MaxHops": 25,
+          "Match": "stat:map_expedition2_remnant_generation_has_x_lucky_rolls"
+        }
+      ],
+      "Locked": true,
+      "Key": "expeditionmods",
+      "LineThickness": 1.5
+    },
+    {
+      "Name": "Expedition maps",
+      "DrawPaths": true,
+      "Contents": [
+        {
+          "ContentName": "ExpeditionSubArea_MedvedBoss",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.97236055,
+            "Z": 0.8525896,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:ExpeditionSubArea_MedvedBoss"
+        },
+        {
+          "ContentName": "ExpeditionSubArea_VoranaBoss",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.9738546,
+            "Z": 0.8605578,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:ExpeditionSubArea_VoranaBoss"
+        },
+        {
+          "ContentName": "ExpeditionSubArea_OlrothBoss",
+          "LineColor": {
+            "X": 0.98804784,
+            "Y": 0.9651673,
+            "Z": 0.86601806,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:ExpeditionSubArea_OlrothBoss"
+        },
+        {
+          "ContentName": "ExpeditionSubArea_UhtredBoss",
+          "LineColor": {
+            "X": 0.9760956,
+            "Y": 0.94182533,
+            "Z": 0.7933208,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:ExpeditionSubArea_UhtredBoss"
+        },
+        {
+          "ContentName": "ExpeditionLogBook_Heath",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.0,
+            "Z": 0.0,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:ExpeditionLogBook_Heath"
+        }
+      ],
+      "Locked": true,
+      "Key": "expeditionmaps",
+      "LineThickness": 1.5
+    },
+    {
+      "Name": "Citadels & Halls",
+      "DrawPaths": true,
+      "Contents": [
+        {
+          "ContentName": "MapUberBoss_StoneCitadel",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.94509804,
+            "Z": 0.39215687,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": true,
+          "MaxHops": 25,
+          "Match": "id:MapUberBoss_StoneCitadel"
+        },
+        {
+          "ContentName": "MapUberBoss_IronCitadel",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.94509804,
+            "Z": 0.39215687,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": true,
+          "MaxHops": 25,
+          "Match": "id:MapUberBoss_IronCitadel"
+        },
+        {
+          "ContentName": "MapUberBoss_CopperCitadel",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.94509804,
+            "Z": 0.39215687,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": true,
+          "MaxHops": 25,
+          "Match": "id:MapUberBoss_CopperCitadel"
+        },
+        {
+          "ContentName": "MapMothersoul_Male",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.94430125,
+            "Z": 0.39215684,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": true,
+          "MaxHops": 25,
+          "Match": "id:MapMothersoul_Male"
+        },
+        {
+          "ContentName": "MapMothersoul_Female",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.94509804,
+            "Z": 0.39215687,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": true,
+          "MaxHops": 25,
+          "Match": "id:MapMothersoul_Female"
+        }
+      ],
+      "Locked": true,
+      "Key": "citadels",
+      "LineThickness": 1.5
+    },
+    {
+      "Name": "Unique maps",
+      "DrawPaths": true,
+      "Contents": [
+        {
+          "ContentName": "MapUniqueUntaintedParadise",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.6,
+            "Z": 0.2,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:MapUniqueUntaintedParadise"
+        },
+        {
+          "ContentName": "MapUniqueCastaway",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.6,
+            "Z": 0.2,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:MapUniqueCastaway"
+        },
+        {
+          "ContentName": "MapUniqueVault",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.6,
+            "Z": 0.2,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:MapUniqueVault"
+        },
+        {
+          "ContentName": "MapUniqueWildwood",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.6,
+            "Z": 0.2,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:MapUniqueWildwood"
+        },
+        {
+          "ContentName": "MapUniqueSelenite",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.6,
+            "Z": 0.2,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:MapUniqueSelenite"
+        },
+        {
+          "ContentName": "MapUniqueMegalith",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.6,
+            "Z": 0.2,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:MapUniqueMegalith"
+        },
+        {
+          "ContentName": "MapUniqueLake",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.6,
+            "Z": 0.2,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:MapUniqueLake"
+        },
+        {
+          "ContentName": "MapUniqueReactor_01",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.6,
+            "Z": 0.2,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:MapUniqueReactor_01"
+        },
+        {
+          "ContentName": "MapUniqueReactor_02",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.6,
+            "Z": 0.2,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:MapUniqueReactor_02"
+        },
+        {
+          "ContentName": "MapUniqueReactor_03",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.6,
+            "Z": 0.2,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:MapUniqueReactor_03"
+        },
+        {
+          "ContentName": "MapUniqueReactor_04",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.6,
+            "Z": 0.2,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:MapUniqueReactor_04"
+        },
+        {
+          "ContentName": "Merchant's Campsite",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.6,
+            "Z": 0.2,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "name:Merchant's Campsite"
+        },
+        {
+          "ContentName": "MapUniqueMerchant01_Oasis",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.6,
+            "Z": 0.2,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:MapUniqueMerchant01_Oasis"
+        },
+        {
+          "ContentName": "Moment of Zen",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.6,
+            "Z": 0.2,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "name:Moment of Zen"
+        },
+        {
+          "ContentName": "MapUniqueMerchant05",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.6,
+            "Z": 0.2,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:MapUniqueMerchant05"
+        },
+        {
+          "ContentName": "MapUniqueMerchant06",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.6,
+            "Z": 0.2,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:MapUniqueMerchant06"
+        }
+      ],
+      "Locked": true,
+      "Key": "uniquemaps",
+      "LineThickness": 1.5
+    },
+    {
+      "Name": "Lineage gems",
+      "DrawPaths": true,
+      "Contents": [
+        {
+          "ContentName": "MapDerelictMansion",
+          "LineColor": {
+            "X": 0.02,
+            "Y": 0.5568628,
+            "Z": 0.23137255,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": true,
+          "MaxHops": 25,
+          "Match": "id:MapDerelictMansion"
+        },
+        {
+          "ContentName": "MapCavernCity",
+          "LineColor": {
+            "X": 0.019607844,
+            "Y": 0.5568628,
+            "Z": 0.23137255,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": true,
+          "MaxHops": 25,
+          "Match": "id:MapCavernCity"
+        },
+        {
+          "ContentName": "MapVaalVault",
+          "LineColor": {
+            "X": 0.019607844,
+            "Y": 0.5568628,
+            "Z": 0.23137255,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": true,
+          "MaxHops": 25,
+          "Match": "id:MapVaalVault"
+        },
+        {
+          "ContentName": "MapUberBoss_JadeCitadel",
+          "LineColor": {
+            "X": 0.019607844,
+            "Y": 0.5568628,
+            "Z": 0.23137255,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": true,
+          "MaxHops": 25,
+          "Match": "id:MapUberBoss_JadeCitadel"
+        }
+      ],
+      "Locked": true,
+      "Key": "lineage",
+      "LineThickness": 1.5
+    },
+    {
+      "Name": "Ritual maps",
+      "DrawPaths": true,
+      "Contents": [
+        {
+          "ContentName": "RitualLeagueBoss",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.6,
+            "Z": 0.2,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": true,
+          "MaxHops": 25,
+          "Match": "id:RitualLeagueBoss"
+        },
+        {
+          "ContentName": "MapUberBoss_Ritual",
+          "LineColor": {
+            "X": 1.0,
+            "Y": 0.6,
+            "Z": 0.2,
+            "W": 1.0
+          },
+          "LineThickness": 1.0,
+          "DrawPath": false,
+          "MaxHops": 25,
+          "Match": "id:MapUberBoss_Ritual"
+        }
+      ],
+      "Locked": true,
+      "Key": "ritualmaps",
+      "LineThickness": 1.5
+    }
+  ],
+  "ContentGroupNameInput": ""
+}

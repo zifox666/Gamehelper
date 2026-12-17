@@ -20,7 +20,7 @@ namespace GameHelper.Ui
     /// </summary>
     public static class GameUiExplorer
     {
-        private static readonly Vector4 VisibleUiElementColor = new(0, 255, 0, 255);
+        private static readonly Vector4 VisibleUiElementColor = ImGuiTheme.Success;
         private static readonly List<UiElement> Elements = new();
         private static readonly UiElementParents Parents = new(null, GameStateTypes.InGameState, GameStateTypes.EscapeState, "GameExplorer");
 
@@ -97,7 +97,7 @@ namespace GameHelper.Ui
                 }
 
                 Parents.UpdateAllParentsParallel();
-                if (ImGui.Begin("Game UiExplorer", ref Core.GHSettings.ShowGameUiExplorer))
+                if (UiWindow.Begin("Game UiExplorer", ref Core.GHSettings.ShowGameUiExplorer))
                 {
                     if (ImGui.TreeNode("NOTES"))
                     {
@@ -256,7 +256,7 @@ namespace GameHelper.Ui
                                     var child = current.Children[j];
                                     child.Address = child.Address;
                                     ImGuiHelper.DrawRect(child.Position, child.Size, 255, 255, 0);
-                                    ImGui.GetForegroundDrawList().AddText(child.Position, 0xFF0000FF, $"{j}");
+                                    ImGui.GetForegroundDrawList().AddLabel(child.Position, 0xFF0000FF, $"{j}");
                                 }
                             }
 

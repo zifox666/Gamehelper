@@ -1,3 +1,4 @@
+using GameHelper.Ui;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -111,9 +112,7 @@ internal sealed class PanelRenderer
             var pos = new Vector2(settings.LeftAnchor.X + contentWidth - headerSize.X, cursor.Y);
 
             uint shadow = ImGuiHelper.Color(new Vector4(0, 0, 0, 0.80f));
-            drawList.AddText(pos + new Vector2(1, 0), shadow, headerText);
-            drawList.AddText(pos + new Vector2(0, 1), shadow, headerText);
-            drawList.AddText(pos, ImGuiHelper.Color(settings.DpsTextColor), headerText);
+            drawList.AddLabel(pos, ImGuiHelper.Color(settings.DpsTextColor), headerText);
 
             float separatorY = cursor.Y + headerSize.Y + 1f;
             uint separatorColor = ImGuiHelper.Color(new Vector4(1, 1, 1, 0.08f));
@@ -127,7 +126,7 @@ internal sealed class PanelRenderer
         {
             var snapshot = row.Snapshot;
             string nameToDraw = ImGuiTextUtil.EllipsizeToWidth(snapshot.Name, contentWidth, 1f);
-            drawList.AddText(new Vector2(cursor.X, cursor.Y), ImGuiHelper.Color(GetRarityColor(snapshot.Rarity)), nameToDraw);
+            drawList.AddLabel(new Vector2(cursor.X, cursor.Y), ImGuiHelper.Color(GetRarityColor(snapshot.Rarity)), nameToDraw);
 
             float separatorY = cursor.Y + row.NameHeight + 1f;
             uint separatorColor = ImGuiHelper.Color(new Vector4(1, 1, 1, 0.05f));
@@ -146,9 +145,7 @@ internal sealed class PanelRenderer
                 var pos = new Vector2(barTopLeft.X + contentWidth - size.X - 4f, barTopLeft.Y + (settings.BarSize.Y - size.Y) * 0.5f);
 
                 uint shadow = ImGuiHelper.Color(new Vector4(0, 0, 0, 0.80f));
-                drawList.AddText(pos + new Vector2(1, 0), shadow, dpsText);
-                drawList.AddText(pos + new Vector2(0, 1), shadow, dpsText);
-                drawList.AddText(pos, ImGuiHelper.Color(settings.DpsTextColor), dpsText);
+                drawList.AddLabel(pos, ImGuiHelper.Color(settings.DpsTextColor), dpsText);
             }
 
             cursor.Y += settings.BarSize.Y + settings.BarToBuffSpacing;

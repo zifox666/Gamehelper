@@ -1,5 +1,6 @@
 namespace Atlas
 {
+    using GameHelper.Ui;
     using GameHelper;
     using GameOffsets.Objects.UiElement;
     using ImGuiNET;
@@ -270,16 +271,15 @@ namespace Atlas
                 }
                 ImGui.SetNextWindowPos(anchor, ImGuiCond.Always, new Vector2(1f, 1f));
             }
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 8f);
             ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 1f);
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12f, 10f));
             ImGui.PushStyleColor(ImGuiCol.WindowBg, cBg);
             ImGui.PushStyleColor(ImGuiCol.Border, cLine);
             var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse
                 | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoSavedSettings;
-            bool visible = ImGui.Begin("##AtlasFactions", flags);
+            bool visible = UiWindow.Begin("##AtlasFactions", flags);
             ImGui.PopStyleColor(2);
-            ImGui.PopStyleVar(3);
+            ImGui.PopStyleVar(2);
             // A drag by the user pins the window where it was dropped (persisted in settings).
             // (Only a press that started on the window counts, so atlas panning across it doesn't.)
             if (ImGui.IsWindowHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
@@ -326,12 +326,12 @@ namespace Atlas
                 var col = FactionColor(f);
                 var p0 = origin + new Vector2(i * (cardW + gap), 0f);
                 var p1 = p0 + new Vector2(cardW, cardH);
-                dl.AddRectFilled(p0, p1, ImGui.GetColorU32(cCard), 6f);
+                dl.AddRectFilled(p0, p1, ImGui.GetColorU32(cCard));
                 dl.AddRect(p0, p1, ImGui.GetColorU32(cLine with { W = 0.6f }), 6f);
 
                 float pad = fs * 0.6f;
                 var ip0 = p0 + new Vector2(pad, (cardH - icon) * 0.5f);
-                dl.AddRectFilled(ip0, ip0 + new Vector2(icon, icon), ImGui.GetColorU32(new Vector4(0f, 0f, 0f, 0.35f)), 4f);
+                dl.AddRectFilled(ip0, ip0 + new Vector2(icon, icon), ImGui.GetColorU32(new Vector4(0f, 0f, 0f, 0.35f)));
                 dl.AddRect(ip0, ip0 + new Vector2(icon, icon), ImGui.GetColorU32(cLine), 4f);
                 if (TryGetIcon(DllDirectory, "KnightBanner" + f, out var tex, out var iw, out var ih) && iw > 0 && ih > 0)
                 {
@@ -344,16 +344,16 @@ namespace Atlas
                 float tx = ip0.X + icon + pad;
                 float lineH = ImGui.GetTextLineHeight();
                 float ty = p0.Y + (cardH - lineH * 2.1f) * 0.5f;
-                dl.AddText(new Vector2(tx, ty), 0xFFFFFFFFu, f.ToUpperInvariant());
-                dl.AddText(new Vector2(tx, ty + lineH * 1.1f), ImGui.GetColorU32(cDim), FactionCastleName(f));
+                dl.AddLabel(new Vector2(tx, ty), 0xFFFFFFFFu, f.ToUpperInvariant());
+                dl.AddLabel(new Vector2(tx, ty + lineH * 1.1f), ImGui.GetColorU32(cDim), FactionCastleName(f));
 
                 string cnt = castles.ToString(CultureInfo.InvariantCulture);
                 string pct = (share * 100f).ToString("0.0", CultureInfo.InvariantCulture) + "%";
                 var cs = ImGui.CalcTextSize(cnt) * 1.35f;
-                dl.AddText(ImGui.GetFont(), fs * 1.35f, new Vector2(p1.X - pad - cs.X, ty - lineH * 0.15f),
+                dl.AddLabel(fs * 1.35f, new Vector2(p1.X - pad - cs.X, ty - lineH * 0.15f),
                     ImGui.GetColorU32(col), cnt);
                 var ps = ImGui.CalcTextSize(pct);
-                dl.AddText(new Vector2(p1.X - pad - ps.X, ty + lineH * 1.1f), ImGui.GetColorU32(cDim), pct);
+                dl.AddLabel(new Vector2(p1.X - pad - ps.X, ty + lineH * 1.1f), ImGui.GetColorU32(cDim), pct);
             }
 
             // Stacked share bar.
@@ -386,9 +386,9 @@ namespace Atlas
             float fx = origin.X;
             void Pair(string label, string value)
             {
-                dl.AddText(new Vector2(fx, footY), ImGui.GetColorU32(cDim), label);
+                dl.AddLabel(new Vector2(fx, footY), ImGui.GetColorU32(cDim), label);
                 fx += ImGui.CalcTextSize(label).X + fs * 0.3f;
-                dl.AddText(new Vector2(fx, footY), 0xFFFFFFFFu, value);
+                dl.AddLabel(new Vector2(fx, footY), 0xFFFFFFFFu, value);
                 fx += ImGui.CalcTextSize(value).X + fs * 1.2f;
             }
             var nfi = new NumberFormatInfo { NumberGroupSeparator = " " };
@@ -402,7 +402,7 @@ namespace Atlas
                 string agoText = ago.TotalMinutes < 1 ? "<1m"
                     : ago.TotalHours < 1 ? ((int)ago.TotalMinutes).ToString(CultureInfo.InvariantCulture) + "m"
                     : ((int)ago.TotalHours).ToString(CultureInfo.InvariantCulture) + "h";
-                dl.AddText(new Vector2(fx, footY), ImGui.GetColorU32(cDim with { W = 0.7f }), "· " + agoText);
+                dl.AddLabel(new Vector2(fx, footY), ImGui.GetColorU32(cDim with { W = 0.7f }), "· " + agoText);
             }
 
             float chipX = origin.X + fullW;
@@ -412,10 +412,10 @@ namespace Atlas
                 float cw = ts.X + fs * 1.6f, ch = ts.Y + fs * 0.3f;
                 chipX -= cw;
                 var c0 = new Vector2(chipX, footY - fs * 0.15f);
-                dl.AddRectFilled(c0, c0 + new Vector2(cw, ch), ImGui.GetColorU32(cCard), ch * 0.5f);
+                dl.AddRectFilled(c0, c0 + new Vector2(cw, ch), ImGui.GetColorU32(cCard));
                 dl.AddRect(c0, c0 + new Vector2(cw, ch), ImGui.GetColorU32(cLine), ch * 0.5f);
                 dl.AddCircleFilled(c0 + new Vector2(fs * 0.65f, ch * 0.5f), fs * 0.22f, ImGui.GetColorU32(dot));
-                dl.AddText(c0 + new Vector2(fs * 1.1f, fs * 0.15f), ImGui.GetColorU32(new Vector4(0.85f, 0.85f, 0.85f, 1f)), text);
+                dl.AddLabel(c0 + new Vector2(fs * 1.1f, fs * 0.15f), ImGui.GetColorU32(new Vector4(0.85f, 0.85f, 0.85f, 1f)), text);
                 chipX -= fs * 0.5f;
             }
             Chip(this.L("atlas.faction_under_attack", "Under Attack") + ": " + underAttack.ToString(CultureInfo.InvariantCulture),
@@ -449,7 +449,7 @@ namespace Atlas
                 var col = FactionColor(f);
                 var p0 = new Vector2(o.X, y);
                 var p1 = p0 + new Vector2(W, rowH);
-                dl.AddRectFilled(p0, p1, ImGui.GetColorU32(cCard), 5f);
+                dl.AddRectFilled(p0, p1, ImGui.GetColorU32(cCard));
 
                 // Share fill along the row's bottom edge.
                 float bh = fs * 0.18f;
@@ -464,16 +464,16 @@ namespace Atlas
                         Vector2.Zero, Vector2.One, 0xFFFFFFFFu, 3f);
                 }
                 float ty = ic.Y - lineH * 0.5f;
-                dl.AddText(new Vector2(p0.X + pad * 2f + icon, ty), 0xFFFFFFFFu, f.ToUpperInvariant());
+                dl.AddLabel(new Vector2(p0.X + pad * 2f + icon, ty), 0xFFFFFFFFu, f.ToUpperInvariant());
 
                 string pct = (share * 100f).ToString("0.0", CultureInfo.InvariantCulture) + "%";
                 var ps = ImGui.CalcTextSize(pct);
                 float rx = p1.X - pad - ps.X;
-                dl.AddText(new Vector2(rx, ty), ImGui.GetColorU32(cDim), pct);
+                dl.AddLabel(new Vector2(rx, ty), ImGui.GetColorU32(cDim), pct);
                 string cnt = castles.ToString(CultureInfo.InvariantCulture);
                 float big = fs * 1.25f;
                 var cs = ImGui.CalcTextSize(cnt) * 1.25f;
-                dl.AddText(ImGui.GetFont(), big, new Vector2(rx - fs * 0.6f - cs.X, ic.Y - cs.Y * 0.5f), ImGui.GetColorU32(col), cnt);
+                dl.AddLabel(big, new Vector2(rx - fs * 0.6f - cs.X, ic.Y - cs.Y * 0.5f), ImGui.GetColorU32(col), cnt);
 
                 y += rowH + fs * 0.25f;
             }
@@ -490,9 +490,9 @@ namespace Atlas
             float fy = y + fs * 0.15f;
             void Pair(string label, string value, Vector4 valueCol)
             {
-                dl.AddText(new Vector2(fx, fy), ImGui.GetColorU32(cDim), label);
+                dl.AddLabel(new Vector2(fx, fy), ImGui.GetColorU32(cDim), label);
                 fx += ImGui.CalcTextSize(label).X + fs * 0.25f;
-                dl.AddText(new Vector2(fx, fy), ImGui.GetColorU32(valueCol), value);
+                dl.AddLabel(new Vector2(fx, fy), ImGui.GetColorU32(valueCol), value);
                 fx += ImGui.CalcTextSize(value).X + fs * 0.8f;
             }
             var white = new Vector4(1f, 1f, 1f, 1f);
@@ -514,7 +514,7 @@ namespace Atlas
                     : ago.TotalHours < 1 ? ((int)ago.TotalMinutes).ToString(CultureInfo.InvariantCulture) + "m"
                     : ((int)ago.TotalHours).ToString(CultureInfo.InvariantCulture) + "h";
                 var at = ImGui.CalcTextSize(agoText);
-                dl.AddText(new Vector2(o.X + W - at.X, fy), ImGui.GetColorU32(cDim with { W = 0.7f }), agoText);
+                dl.AddLabel(new Vector2(o.X + W - at.X, fy), ImGui.GetColorU32(cDim with { W = 0.7f }), agoText);
             }
 
             ImGui.Dummy(new Vector2(W, fy + lineH - o.Y));

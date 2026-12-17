@@ -1,0 +1,36 @@
+{
+  "ShowOnlyWithInventory": true,
+  "ShowAlways": false,
+  "OverlayAnchor": 1,
+  "OverlayOffset": {
+    "X": 8.0,
+    "Y": -4.0
+  },
+  "OverlayScreenPosition": {
+    "X": 40.0,
+    "Y": 120.0
+  },
+  "OverlayFontScale": 1.05,
+  "TextColor": {
+    "X": 0.78,
+    "Y": 0.45,
+    "Z": 0.95,
+    "W": 1.0
+  },
+  "ShadowColor": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": 0.0,
+    "W": 0.85
+  },
+  "WarnNearCap": true,
+  "WarnThreshold": 95000,
+  "ShowSessionGains": true,
+  "DebugStatusLine": false,
+  "ShowPositionDummy": false,
+  "ScanIntervalMs": 300,
+  "EstimatedAmount": 0,
+  "HasSyncedOnce": false,
+  "LastTreeSyncUtc": "0001-01-01T00:00:00",
+  "SessionGainSinceSync": 0
+}

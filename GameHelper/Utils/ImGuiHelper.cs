@@ -9,6 +9,7 @@ namespace GameHelper.Utils
     using System.Numerics;
     using System.Linq;
     using GameHelper.RemoteEnums;
+    using GameHelper.Ui;
     using GameOffsets.Natives;
     using ImGuiNET;
 
@@ -125,7 +126,6 @@ namespace GameHelper.Utils
         /// <param name="text">text to draw.</param>
         public static void DrawText(StdTuple3D<float> pos, string text)
         {
-            var colBg = Color(0, 0, 0, 255);
             var colFg = Color(255, 255, 255, 255);
             var anchor = Core.States.InGameStateObject.CurrentWorldInstance.WorldToScreen(pos);
 
@@ -157,8 +157,9 @@ namespace GameHelper.Utils
             var textSizeHalf = ImGui.CalcTextSize(text) / 2;
             var location = anchor - textSizeHalf;
             var max = anchor + textSizeHalf;
-            ImGui.GetBackgroundDrawList().AddRectFilled(location, max, colBg);
-            ImGui.GetForegroundDrawList().AddText(location, colFg, text);
+            var pad = new Vector2(4f, 1f);
+            ImGui.GetBackgroundDrawList().AddPlate(location - pad, max + pad);
+            ImGui.GetForegroundDrawList().AddLabel(location, colFg, text);
         }
 
         /// <summary>

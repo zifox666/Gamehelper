@@ -203,7 +203,7 @@ namespace GameHelper.Ui
                     continue;
                 }
 
-                if (ImGui.Begin("Element Finder", ref Core.GHSettings.ShowElementFinder))
+                if (UiWindow.Begin("Element Finder", ref Core.GHSettings.ShowElementFinder))
                 {
                     // Root address input.
                     ImGui.AlignTextToFramePadding();
@@ -237,14 +237,14 @@ namespace GameHelper.Ui
                     // Show last error if any.
                     if (!string.IsNullOrEmpty(lastError))
                     {
-                        ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.3f, 0.3f, 1f));
+                        ImGui.PushStyleColor(ImGuiCol.Text, ImGuiTheme.Danger);
                         ImGui.TextWrapped(lastError);
                         ImGui.PopStyleColor();
                         ImGui.Separator();
                     }
 
                     ImGui.TextColored(
-                        new Vector4(1f, 1f, 0f, 1f),
+                        ImGuiTheme.Warning,
                         $"Press {Core.GHSettings.ElementFinderHotKey} to search under cursor");
 
                     // Flash a brief confirmation when a search was just triggered.
@@ -252,7 +252,7 @@ namespace GameHelper.Ui
                     {
                         ImGui.SameLine();
                         ImGui.TextColored(
-                            new Vector4(0f, 1f, 0.5f, 1f),
+                            ImGuiTheme.Success,
                             Results.Count > 0
                                 ? $"  ({Results.Count} found)"
                                 : "  (nothing under cursor)");
@@ -262,7 +262,7 @@ namespace GameHelper.Ui
 
                     if (Results.Count > 0)
                     {
-                        var hilightColor = new Vector4(1f, 1f, 0f, 1f);
+                        var hilightColor = ImGuiTheme.Warning;
 
                         for (var i = 0; i < Results.Count; i++)
                         {
@@ -306,10 +306,10 @@ namespace GameHelper.Ui
                     else
                     {
                         ImGui.TextColored(
-                            new Vector4(0.5f, 0.5f, 0.5f, 1f),
+                            ImGuiTheme.TextMuted,
                             "No results yet.");
                         ImGui.TextColored(
-                            new Vector4(0.5f, 0.5f, 0.5f, 1f),
+                            ImGuiTheme.TextMuted,
                             "Hover over the game and press the hotkey to search.");
                     }
                 }

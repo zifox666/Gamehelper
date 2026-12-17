@@ -1,0 +1,17 @@
+{
+  "EnableOverlay": true,
+  "ShowDebugWindow": false,
+  "DrawOnScreenLabels": true,
+  "DrawOffscreenArrows": true,
+  "DrawEdgeArrowForOnScreenMonsters": false,
+  "DrawCircle": true,
+  "OnlyRareOrUnique": true,
+  "LogNewDetections": false,
+  "MaxDistance": 4000.0,
+  "ForgetAfterSeconds": 12.0,
+  "MissingEntityForgetSeconds": 1.5,
+  "LabelYOffset": 70.0,
+  "CircleRadius": 36.0,
+  "ArrowEdgeMargin": 60.0,
+  "ProxyDistance": 800.0
+}

@@ -1,5 +1,6 @@
 namespace Atlas
 {
+    using GameHelper.Ui;
     using GameHelper.Utils;
     using GameOffsets.Natives;
     using GameOffsets.Objects.UiElement;
@@ -177,7 +178,7 @@ namespace Atlas
                     ImGuiHelper.Color(sel ? new Vector4(0.45f, 0.3f, 0f, 0.92f) : new Vector4(0.1f, 0.08f, 0.02f, 0.88f)), 3f);
                 drawList.AddRect(pos - new Vector2(4, 2), pos + ts + new Vector2(4, 2),
                     ImGuiHelper.Color(new Vector4(1f, 0.8f, 0.2f, 1f)), 3f);
-                drawList.AddText(pos, ImGuiHelper.Color(new Vector4(1f, 0.9f, 0.6f, 1f)), text);
+                drawList.AddLabel(pos, ImGuiHelper.Color(new Vector4(1f, 0.9f, 0.6f, 1f)), text);
             }
         }
 
@@ -190,7 +191,7 @@ namespace Atlas
 
             ImGui.SetNextWindowSize(new Vector2(420, 360), ImGuiCond.FirstUseEver);
             bool open = true;
-            if (!ImGui.Begin(this.Loc.Title("atlas.hideout_title", "Hideout rewards", "AtlasHideoutRewards"), ref open))
+            if (!UiWindow.Begin(this.Loc.Title("atlas.hideout_title", "Hideout rewards", "AtlasHideoutRewards"), ref open))
             {
                 ImGui.End();
                 return;

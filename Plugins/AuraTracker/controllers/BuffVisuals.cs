@@ -1,3 +1,4 @@
+using GameHelper.Ui;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -181,7 +182,7 @@ internal static class BuffVisuals
             }
 
             drawList.AddRect(rectMin, rectMax, border, settings.ChipCornerRadius, 0, 1.0f);
-            drawList.AddText(rectMin + new Vector2(4, 2), ImGuiHelper.Color(Vector4.One), renderText);
+            drawList.AddLabel(rectMin + new Vector2(4, 2), ImGuiHelper.Color(Vector4.One), renderText);
 
             if (height > tallestRow)
             {
@@ -309,11 +310,7 @@ internal static class BuffVisuals
         var center = new Vector2(start.X + (barWidth - size.X) * 0.5f, start.Y + (settings.BarSize.Y - size.Y) * 0.5f);
 
         uint shadow = ImGuiHelper.Color(new Vector4(0, 0, 0, 0.90f));
-        drawList.AddText(center + new Vector2(1, 0), shadow, label);
-        drawList.AddText(center + new Vector2(-1, 0), shadow, label);
-        drawList.AddText(center + new Vector2(0, 1), shadow, label);
-        drawList.AddText(center + new Vector2(0, -1), shadow, label);
-        drawList.AddText(center, ImGuiHelper.Color(Vector4.One), label);
+        drawList.AddLabel(center, ImGuiHelper.Color(Vector4.One), label);
     }
 
     private static (string text, float width, float height) FitChip(BuffInfo buff, float rowWidth, AuraTrackerSettings settings)

@@ -1,5 +1,6 @@
 namespace SekhemaHelper
 {
+    using GameHelper.Ui;
     using GameHelper;
     using GameHelper.RemoteObjects.Components;
     using GameHelper.RemoteObjects.States.InGameStateObjects;
@@ -121,9 +122,8 @@ namespace SekhemaHelper
                     var ts = ImGui.CalcTextSize(text);
                     var at = new Vector2(c.Screen.X - (ts.X * 0.5f), c.Screen.Y - (ts.Y * 0.5f) - 14f);
                     var pad = new Vector2(3f, 1f);
-                    dl.AddRectFilled(at - pad, at + ts + pad, plateCol, 2f);
-                    dl.AddText(font, fontPx, at + new Vector2(1f, 1f), shadow, text);
-                    dl.AddText(font, fontPx, at, c.Active ? act : col, text);
+                    dl.AddPlate(at - pad, at + ts + pad, plateCol);
+                    dl.AddLabel(fontPx, at, c.Active ? act : col, text);
                 }
             }
 
@@ -243,7 +243,7 @@ namespace SekhemaHelper
 
                 var txt = (k + 1).ToString();
                 var ts = ImGui.CalcTextSize(txt);
-                dl.AddText(screen - (ts * 0.5f), labelColor, txt);
+                dl.AddLabel(screen - (ts * 0.5f), labelColor, txt);
 
                 // Debug: label each leg with its straight-line span + A*/straight at the leg midpoint.
                 if (settings.DebugEnable && leg.Count >= 2 && k < legInfo.Count)
@@ -251,8 +251,7 @@ namespace SekhemaHelper
                     var mid = ProjGrid((leg[0] + leg[leg.Count - 1]) * 0.5f);
                     var info = legInfo[k];
                     var its = ImGui.CalcTextSize(info);
-                    dl.AddText(font, fontPx, mid - (its * 0.5f) + new Vector2(1f, 1f), labelColor, info);
-                    dl.AddText(font, fontPx, mid - (its * 0.5f), lineColor, info);
+                    dl.AddLabel(fontPx, mid - (its * 0.5f), lineColor, info);
                 }
             }
         }

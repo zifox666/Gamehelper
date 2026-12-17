@@ -4,6 +4,7 @@
 
 namespace AutoHotKeyTrigger
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.IO;
@@ -147,6 +148,7 @@ namespace AutoHotKeyTrigger
                 this.Settings.AutoQuitCondition.Display(true);
                 ImGui.Separator();
                 ImGui.Checkbox(this.PluginText.Label("settings.enable_autoquit_hotkey", "Enable AutoQuit Manual Hotkey", "AhkEnableAutoQuitHotkey"), ref this.Settings.EnableAutoQuitKey);
+                ImGui.AlignTextToFramePadding();
                 ImGui.Text(this.PluginText.T("settings.autoquit_hotkey", "Hotkey to manually quit game connection: "));
                 ImGui.SameLine();
                 ImGuiHelper.NonContinuousEnumComboBox("##Manual Quit HotKey", ref this.Settings.AutoQuitKey);
@@ -166,7 +168,7 @@ namespace AutoHotKeyTrigger
             if (this.Settings.DebugMode)
             {
                 ImGui.SetNextWindowSize(size, ImGuiCond.FirstUseEver);
-                if (ImGui.Begin(this.PluginText.Title("window.debug", "AHK Debug Window", "AhkDebugWindow"), ref this.Settings.DebugMode,
+                if (UiWindow.Begin(this.PluginText.Title("window.debug", "AHK Debug Window", "AhkDebugWindow"), ref this.Settings.DebugMode,
                     this.isDebugWindowHovered ? ImGuiWindowFlags.MenuBar : ImGuiWindowFlags.None))
                 {
                     this.isDebugWindowHovered =  ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);

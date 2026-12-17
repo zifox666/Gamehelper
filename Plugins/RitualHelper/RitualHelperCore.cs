@@ -4,6 +4,7 @@
 
 namespace RitualHelper
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.IO;
@@ -137,12 +138,12 @@ namespace RitualHelper
                     ImGui.SameLine();
                     if (PoeNinjaPriceFetcher.IsFetching || LeagueProvider.IsLoading)
                     {
-                        ImGui.TextColored(new Vector4(0.7f, 0.7f, 0.2f, 1f), this.PluginText.T("status.loading", "Loading..."));
+                        ImGui.TextColored(ImGuiTheme.Warning, this.PluginText.T("status.loading", "Loading..."));
                     }
                     else if (PoeNinjaPriceFetcher.LastFetchUtc > DateTime.MinValue)
                     {
                         var mins = Math.Max(0, (int)(DateTime.UtcNow - PoeNinjaPriceFetcher.LastFetchUtc).TotalMinutes);
-                        ImGui.TextColored(new Vector4(0.5f, 0.8f, 0.5f, 1f),
+                        ImGui.TextColored(ImGuiTheme.Success,
                             this.PluginText.F("status.fetch_summary", "{0} items | {1} min ago", PoeNinjaPriceFetcher.LoadedItemCount, mins));
                     }
 
@@ -564,8 +565,7 @@ namespace RitualHelper
                 if (!string.IsNullOrEmpty(label.ValueText))
                 {
                     var textPos = label.Pos;
-                    fgDraw.AddText(font, label.FontSize, textPos + new Vector2(1f, 1f), shadowColor, label.ValueText);
-                    fgDraw.AddText(font, label.FontSize, textPos, label.TextColor, label.ValueText);
+                    fgDraw.AddLabel(label.FontSize, textPos, label.TextColor, label.ValueText);
 
                     if (this.currencyIcons.TryGet(label.IconFile, out var texPtr, out _, out _))
                     {
@@ -581,8 +581,7 @@ namespace RitualHelper
                     var diagColor = label.DebugText.Contains("NO PRICE", StringComparison.Ordinal)
                         ? 0xFF4040FFu
                         : 0xFF40FF40u;
-                    fgDraw.AddText(font, label.DebugFontSize, label.DebugPos + new Vector2(1f, 1f), shadowColor, label.DebugText);
-                    fgDraw.AddText(font, label.DebugFontSize, label.DebugPos, diagColor, label.DebugText);
+                    fgDraw.AddLabel(label.DebugFontSize, label.DebugPos, diagColor, label.DebugText);
                 }
             }
         }
@@ -1078,7 +1077,7 @@ namespace RitualHelper
         {
             ImGui.SetNextWindowSize(new Vector2(400, 400), ImGuiCond.FirstUseEver);
             var flags = ImGuiWindowFlags.NoFocusOnAppearing;
-            if (ImGui.Begin(this.PluginText.Title("window.debug_inventories", "Ritual Debug Inventories", "RitualHelperDebug"), ref this.Settings.DebugMode, flags))
+            if (UiWindow.Begin(this.PluginText.Title("window.debug_inventories", "Ritual Debug Inventories", "RitualHelperDebug"), ref this.Settings.DebugMode, flags))
             {
                 ImGui.TextWrapped(
                     this.PluginText.T("debug.inventories_help", "Showing all active ServerData PlayerInventories with >0 items."));

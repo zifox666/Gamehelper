@@ -23,6 +23,7 @@ namespace AutoHotKeyTrigger.ProfileManager.Templates
         /// </returns>
         public static string Add()
         {
+            ImGui.AlignTextToFramePadding();
             ImGui.Text(AhkText.T("template.flask_not_active", "Player does not have effect of flask"));
             ImGui.SameLine();
             ImGui.SetNextItemWidth(ImGui.GetFontSize() * 3);

@@ -5,6 +5,7 @@
 
 namespace AutoHotKeyTrigger.ProfileManager.Component
 {
+    using GameHelper.Ui;
     using AutoHotKeyTrigger;
     using ImGuiNET;
     using Newtonsoft.Json;
@@ -40,6 +41,7 @@ namespace AutoHotKeyTrigger.ProfileManager.Component
         {
             if (expand)
             {
+                ImGui.AlignTextToFramePadding();
                 ImGui.Text(AhkText.T("component.wait.prefix", "Condition WAITS for"));
                 ImGui.SameLine();
                 ImGui.DragFloat(AhkText.Label("component.wait.seconds", "(seconds)", "WAITCOMPONENT"), ref this.duration, 0.05f, 0.0f, 5f);
@@ -49,7 +51,7 @@ namespace AutoHotKeyTrigger.ProfileManager.Component
                 ImGui.SameLine();
                 ImGui.Text(AhkText.T("component.wait.for", "for"));
                 ImGui.SameLine();
-                ImGui.TextColored(new Vector4(255, 255, 0, 255), $"{this.duration}");
+                ImGui.TextColored(ImGuiTheme.Warning, $"{this.duration}");
                 ImGui.SameLine();
                 ImGui.Text(AhkText.T("component.wait.seconds_suffix", "seconds."));
             }

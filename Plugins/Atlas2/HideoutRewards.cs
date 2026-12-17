@@ -4,6 +4,7 @@
 
 namespace Atlas2
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.Drawing;
@@ -75,9 +76,9 @@ namespace Atlas2
                 var padding = new Vector2(4, 2) * scale;
                 bool selected = Settings.ShowHideoutRewardsWindow && selectedHideout.Equals(h.Grid);
                 var background = selected ? new Vector4(0.45f, 0.3f, 0f, 0.95f) : new Vector4(0.1f, 0.08f, 0.02f, 0.9f);
-                draw.AddRectFilled(pos - padding, pos + size + padding, ImGuiHelper.Color(background), 3f);
+                draw.AddPlate(pos - padding, pos + size + padding, ImGuiHelper.Color(background));
                 draw.AddRect(pos - padding, pos + size + padding, ImGuiHelper.Color(new Vector4(1f, 0.8f, 0.2f, 1f)), 3f);
-                draw.AddText(pos, ImGuiHelper.Color(new Vector4(1f, 0.9f, 0.6f, 1f)), text);
+                draw.AddLabel(pos, ImGuiHelper.Color(new Vector4(1f, 0.9f, 0.6f, 1f)), text);
             }
         }
 
@@ -95,7 +96,7 @@ namespace Atlas2
         private void DrawHideoutWindow()
         {
             ImGui.SetNextWindowSize(new Vector2(440, 360), ImGuiCond.FirstUseEver);
-            if (!ImGui.Begin(Loc.Title("atlas.hideout_title", "Hideout rewards", "Atlas2HideoutRewards"),
+            if (!UiWindow.Begin(Loc.Title("atlas.hideout_title", "Hideout rewards", "Atlas2HideoutRewards"),
                 ref Settings.ShowHideoutRewardsWindow))
             {
                 ImGui.End();

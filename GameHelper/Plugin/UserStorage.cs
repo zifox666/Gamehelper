@@ -6,9 +6,13 @@ namespace GameHelper.Plugin;
 /// <summary>Per-user settings and caches, independent of the application's install directory.</summary>
 public static class UserStorage
 {
-    public static readonly string Root = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create),
-        "GameHelper");
+    // GAMEHELPER_DATA_DIR lets a preview build run without touching the real settings.
+    public static readonly string Root =
+        Environment.GetEnvironmentVariable("GAMEHELPER_DATA_DIR") is { Length: > 0 } custom
+            ? Path.GetFullPath(custom)
+            : Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create),
+                "GameHelper");
 
     public static string GetPluginConfig(string pluginDirectory, string file = "settings.txt") =>
         PluginPath(pluginDirectory, "config", file);
@@ -48,7 +52,34 @@ public static class UserStorage
             }
         }
 
+        // Fresh installs only: existing users keep exactly what they have.
+        if (!File.Exists(Path.Combine(configs, "core_settings.json")))
+        {
+            try { SeedDefaults(Path.Combine(install, "defaults"), configs); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Could not apply default settings: {ex.Message}");
+            }
+        }
+
         return configs;
+    }
+
+    private static void SeedDefaults(string defaults, string configs)
+    {
+        var plugins = Path.Combine(defaults, "Plugins");
+        if (Directory.Exists(plugins))
+        {
+            foreach (var plugin in Directory.EnumerateDirectories(plugins))
+            {
+                foreach (var file in Directory.EnumerateFiles(plugin))
+                    Import(file, GetPluginConfig(plugin, Path.GetFileName(file)));
+            }
+        }
+
+        // Last, because the presence of core_settings.json marks the install as no longer fresh.
+        foreach (var file in new[] { "plugins.json", "core_settings.json" })
+            Import(Path.Combine(defaults, file), Path.Combine(configs, file));
     }
 
     private static void ImportPlugin(string plugin)

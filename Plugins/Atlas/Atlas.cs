@@ -1,5 +1,6 @@
 namespace Atlas
 {
+    using GameHelper.Ui;
     using GameHelper;
     using GameHelper.Localization;
     using GameHelper.Plugin;
@@ -320,7 +321,6 @@ namespace Atlas
 
         public override void OnDisable()
         {
-            UniversalFont.Restore();
             CloseAndResetHandle();
         }
 
@@ -344,9 +344,6 @@ namespace Atlas
             LoadMaps();
             LoadMapRatings();
             EnsureBuiltInContentGroups();
-
-            if (Settings.UniversalFont)
-                UniversalFont.Apply(DllDirectory);
         }
 
         public override void SaveSettings()
@@ -624,7 +621,7 @@ namespace Atlas
             var hoverCardVia = HoverViaScratch;    // routes passing THROUGH the hovered map: target name + colour
             hoverCardVia.Clear();
 
-            using (new FontScaleScope(uiScale))
+            using (UiFonts.Scaled(uiScale))
             {
                 drawList.ChannelsSplit(4);
 
@@ -1164,7 +1161,7 @@ namespace Atlas
                     }
 
                     drawList.AddRectFilled(bgPos, bgPos + bgSize, ImGuiHelper.Color(backgroundColor), rounding);
-                    drawList.AddText(drawPosition, ImGuiHelper.Color(fontColor), mapName);
+                    drawList.AddLabel(drawPosition, ImGuiHelper.Color(fontColor), mapName);
 
                     if (compactLabels)
                     {
@@ -1186,7 +1183,7 @@ namespace Atlas
                                 var hts = ImGui.CalcTextSize(hopsText);
                                 float triW = textSize.Y * 0.45f, triH = textSize.Y * 0.55f;
                                 float hx = bgPos.X + (hopsSegW - (hts.X + 2f * uiScale + triW)) * 0.5f;
-                                drawList.AddText(new Vector2(hx, rectCenter.Y - hts.Y * 0.5f), hopCol, hopsText);
+                                drawList.AddLabel(new Vector2(hx, rectCenter.Y - hts.Y * 0.5f), hopCol, hopsText);
                                 float tx = hx + hts.X + 2f * uiScale;
                                 // The arrow takes the route's colour, so the label says which target it is.
                                 drawList.AddTriangleFilled(new Vector2(tx, rectCenter.Y - triH * 0.5f),
@@ -1255,7 +1252,7 @@ namespace Atlas
                             var rMin = new Vector2(bgMax.X - ratingSegW, bgPos.Y);
                             drawList.AddRectFilled(rMin, bgMax, ImGuiHelper.Color(rBg), rounding, ImDrawFlags.RoundCornersRight);
                             var rts = ImGui.CalcTextSize(ratingText);
-                            drawList.AddText(new Vector2(rMin.X + (ratingSegW - rts.X) * 0.5f, rectCenter.Y - rts.Y * 0.5f),
+                            drawList.AddLabel(new Vector2(rMin.X + (ratingSegW - rts.X) * 0.5f, rectCenter.Y - rts.Y * 0.5f),
                                 ImGuiHelper.Color(RatingTextColor(rBg)), ratingText);
                         }
                     }
@@ -1272,7 +1269,7 @@ namespace Atlas
                             rectCenter.Y - idxBoxSize.Y * 0.5f);
                         drawList.AddRectFilled(idxMin, idxMin + idxBoxSize,
                             ImGuiHelper.Color(new Vector4(0.12f, 0.12f, 0.18f, 0.9f)), rounding);
-                        drawList.AddText(idxMin + ipad, ImGuiHelper.Color(new Vector4(0.55f, 0.85f, 1f, 1f)), idxLabel);
+                        drawList.AddLabel(idxMin + ipad, ImGuiHelper.Color(new Vector4(0.55f, 0.85f, 1f, 1f)), idxLabel);
                     }
 
                     // Map rating (0 normal … 10 terrible) as a colored number pill to the RIGHT of
@@ -1303,7 +1300,7 @@ namespace Atlas
                             bgPos.Y + bgSize.Y + 3f * uiScale + pmPad.Y);
                         drawList.AddRectFilled(pmPos - pmPad, pmPos + pmSize + pmPad,
                             ImGuiHelper.Color(new Vector4(0.02f, 0.10f, 0.03f, 0.88f)), rounding);
-                        drawList.AddText(pmPos, ImGuiHelper.Color(new Vector4(0.45f, 1f, 0.55f, 1f)), ritualPredText);
+                        drawList.AddLabel(pmPos, ImGuiHelper.Color(new Vector4(0.45f, 1f, 0.55f, 1f)), ritualPredText);
                     }
 
                     // Per-node content shown ABOVE the map name. Two disjoint sources merge into one
@@ -2237,27 +2234,24 @@ namespace Atlas
             List<(string name, Vector4 color)> via)
         {
             bool haveBiome = Biomes.TryGetValue(nd.BiomeId, out var biome);
-            var accent = haveBiome ? biome.BdColor : new Vector4(0.6f, 0.6f, 0.6f, 1f);
+            var accent = haveBiome ? biome.BdColor : ImGuiTheme.TextMuted;
             accent.W = 1f;
 
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 8f);
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 2f);
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12f, 9f));
             ImGui.PushStyleColor(ImGuiCol.Border, accent);
-            ImGui.PushStyleColor(ImGuiCol.PopupBg, new Vector4(0.07f, 0.08f, 0.09f, 0.96f));
             ImGui.BeginTooltip();
 
-            ImGui.SetWindowFontScale(1.2f);
+            UiFonts.Push(UiFont.Header);
             ImGui.TextUnformatted(mapName);
-            ImGui.SetWindowFontScale(1f);
+            UiFonts.Pop();
 
-            var grey = new Vector4(0.72f, 0.72f, 0.72f, 1f);
+            var grey = ImGuiTheme.TextMuted;
             string status = nd.State == AtlasNodeState.CompletedBase ? this.L("atlas.card.completed", "Completed")
                 : nd.State == AtlasNodeState.AccessibleNow ? this.L("atlas.card.runnable", "Runnable now")
                 : nd.State == AtlasNodeState.Failed ? this.L("atlas.card.failed", "Failed")
                 : hops > 0 ? string.Format(CultureInfo.InvariantCulture, this.L("atlas.card.hops", "{0} hops away"), hops)
                 : this.L("atlas.card.unreachable", "Not reachable yet");
-            var statusColor = nd.State == AtlasNodeState.AccessibleNow ? new Vector4(0.45f, 1f, 0.5f, 1f) : grey;
+            var statusColor = nd.State == AtlasNodeState.AccessibleNow ? ImGuiTheme.Success : grey;
             ImGui.TextColored(statusColor, status);
             if (haveBiome && !string.IsNullOrEmpty(biome.Label))
             {
@@ -2309,9 +2303,9 @@ namespace Atlas
                 ImGui.Spacing();
                 ImGui.Separator();
                 ImGui.Spacing();
-                ImGui.SetWindowFontScale(0.85f);
+                UiFonts.Push(UiFont.Detail);
                 ImGui.TextColored(header, this.L("atlas.card.on_this_map", "ON THIS MAP"));
-                ImGui.SetWindowFontScale(1f);
+                UiFonts.Pop();
 
                 foreach (var cn in nd.ContentNames)
                 {
@@ -2353,9 +2347,9 @@ namespace Atlas
                         ImGui.Spacing();
                         ImGui.Separator();
                         ImGui.Spacing();
-                        ImGui.SetWindowFontScale(0.85f);
+                        UiFonts.Push(UiFont.Detail);
                         ImGui.TextColored(header, this.L("atlas.card.map_mods", "MAP MODIFIERS"));
-                        ImGui.SetWindowFontScale(1f);
+                        UiFonts.Pop();
                         headerDone = true;
                     }
 
@@ -3570,7 +3564,7 @@ namespace Atlas
 
                 var textSize = ImGui.CalcTextSize(abbrev);
                 var textPos = squareMin + (boxSize - textSize) * 0.5f;
-                drawList.AddText(textPos, ImGuiHelper.Color(info.FtColor), abbrev);
+                drawList.AddLabel(textPos, ImGuiHelper.Color(info.FtColor), abbrev);
 
                 basePos.X += boxSize.X;
             }
@@ -3613,9 +3607,9 @@ namespace Atlas
             var boxSize = new Vector2(w, fixedHeight);
 
             var min = new Vector2(centerX - w * 0.5f, topY);
-            drawList.AddRectFilled(min, min + boxSize, ImGuiHelper.Color(bg), 3f * uiScale);
+            drawList.AddPlate(min, min + boxSize, ImGuiHelper.Color(bg));
             var textPos = min + (boxSize - textSize) * 0.5f;
-            drawList.AddText(textPos, ImGuiHelper.Color(fg), label);
+            drawList.AddLabel(textPos, ImGuiHelper.Color(fg), label);
 
             return fixedHeight;
         }
@@ -3710,7 +3704,7 @@ namespace Atlas
                     drawList.AddImageRounded(it.ptr, new Vector2(ix, iy), new Vector2(ix + it.w, iy + it.h),
                         Vector2.Zero, Vector2.One, 0xFFFFFFFFu, MathF.Min(it.w, it.h) * 0.3f);
                 else
-                    drawList.AddText(new Vector2(ix, iy), textColor, it.display);
+                    drawList.AddLabel(new Vector2(ix, iy), textColor, it.display);
 
                 // Hit-test the cursor against this marker's rect (the overlay tracks the atlas-screen
                 // cursor); the hovered (English) key drives the tooltip drawn after the node pass.
@@ -3721,29 +3715,6 @@ namespace Atlas
             }
 
             return hovered;
-        }
-
-        private readonly struct FontScaleScope : IDisposable
-        {
-            private readonly ImFontPtr _font;
-            private readonly float _prevScale;
-            public FontScaleScope(float scale)
-            {
-                _font = ImGui.GetFont();
-                _prevScale = _font.Scale;
-                _font.Scale = _prevScale * scale;
-                ImGui.PushFont(_font);
-            }
-            public void Dispose()
-            {
-                // Order MIRRORS the ctor and must not be swapped: PopFont() re-binds the previous
-                // font through SetCurrentFont, which recomputes its size from font->Scale. Popping
-                // while the scale is still multiplied bakes OUR scale into the restored context, so
-                // everything drawn afterwards -- GameHelper's own windows included -- came out
-                // resized. Restore the shared font's scale first, then pop.
-                _font.Scale = _prevScale;
-                ImGui.PopFont();
-            }
         }
 
         // Shared background for both halves of a pointer (edge pill and under-name chip), so the pill
@@ -5168,9 +5139,9 @@ namespace Atlas
                     var ts = ImGui.CalcTextSize(label);
                     var pad = new Vector2(4, 2) * uiScale;
                     var pos = new Vector2(pc.X - ts.X * 0.5f, pc.Y - ts.Y - 12f * uiScale);
-                    drawList.AddRectFilled(pos - pad, pos + ts + pad, pillBg, 3f * uiScale);
+                    drawList.AddPlate(pos - pad, pos + ts + pad, pillBg);
                     drawList.AddRect(pos - pad, pos + ts + pad, col, 3f * uiScale);
-                    drawList.AddText(pos, col, label);
+                    drawList.AddLabel(pos, col, label);
                 }
             }
         }
@@ -5179,11 +5150,11 @@ namespace Atlas
         // its own text scale is the user-set RitualPlannerFontScale).
         private void DrawPlannerWindow()
         {
-            using var _ = new FontScaleScope(Math.Clamp(Settings.RitualPlannerFontScale, 0.5f, 3.0f));
+            using var _ = UiFonts.Scaled(Math.Clamp(Settings.RitualPlannerFontScale, 0.5f, 3.0f));
 
             ImGui.SetNextWindowSize(new Vector2(760, 500), ImGuiCond.FirstUseEver);
             bool open = true;
-            if (!ImGui.Begin(this.Loc.Title("atlas.planner_title", "Head of the king Rewards", "AtlasRitualPlanner"), ref open))
+            if (!UiWindow.Begin(this.Loc.Title("atlas.planner_title", "Head of the king Rewards", "AtlasRitualPlanner"), ref open))
             {
                 ImGui.End();
                 return;

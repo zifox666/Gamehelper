@@ -4,6 +4,7 @@
 
 namespace HealthBars
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.IO;
@@ -371,7 +372,7 @@ namespace HealthBars
 
             if (healthbarConfig.ShowText)
             {
-                ptr.AddText(start - this.fontSize, ImGuiHelper.Color(healthbarConfig.TextColor),
+                ptr.AddLabel(start - this.fontSize, ImGuiHelper.Color(healthbarConfig.TextColor),
                     this.healthToHumanReadable(hComp.Health.Current + hComp.Ward.Current + hComp.EnergyShield.Current));
             }
         }

@@ -1,0 +1,74 @@
+{
+  "AmanamuVoidAlert": {
+    "Enable": false
+  },
+  "Atlas": {
+    "Enable": true
+  },
+  "Atlas2": {
+    "Enable": false
+  },
+  "AuraTracker": {
+    "Enable": false
+  },
+  "AutoHotKeyTrigger": {
+    "Enable": false
+  },
+  "AutoPot": {
+    "Enable": false
+  },
+  "HealthBars": {
+    "Enable": false
+  },
+  "Hiveblood": {
+    "Enable": true
+  },
+  "LootTracker": {
+    "Enable": false
+  },
+  "LootValue": {
+    "Enable": false
+  },
+  "PickupHelper": {
+    "Enable": false
+  },
+  "PlayerBuffBar": {
+    "Enable": false
+  },
+  "PreloadAlert": {
+    "Enable": false
+  },
+  "Radar": {
+    "Enable": true
+  },
+  "RitualHelper": {
+    "Enable": false
+  },
+  "RitualWispAlert": {
+    "Enable": true
+  },
+  "RunecraftHelper": {
+    "Enable": true
+  },
+  "SekhemaHelper": {
+    "Enable": true
+  },
+  "SimpleBars": {
+    "Enable": false
+  },
+  "StashUtility": {
+    "Enable": true
+  },
+  "StashValueByZx0": {
+    "Enable": true
+  },
+  "WorldDrawing": {
+    "Enable": true
+  },
+  "PartyFollower": {
+    "Enable": true
+  },
+  "Conquerors": {
+    "Enable": true
+  }
+}

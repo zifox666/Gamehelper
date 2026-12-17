@@ -5,6 +5,7 @@
 namespace StashValue
 {
     // Adapted and inspired by LootValue (GameHelper2 upstream) and RitualHelper (by caio).
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.Globalization;
@@ -159,18 +160,18 @@ namespace StashValue
             ImGui.SameLine();
             if (PoeNinjaPriceFetcher.IsFetching)
             {
-                ImGui.TextColored(new Vector4(0.7f, 0.7f, 0.2f, 1f), this.L("stashvalue.loading", "Loading..."));
+                ImGui.TextColored(ImGuiTheme.Warning, this.L("stashvalue.loading", "Loading..."));
             }
             else if (PoeNinjaPriceFetcher.LastFetchUtc > DateTime.MinValue)
             {
                 var mins = Math.Max(0, (int)(DateTime.UtcNow - PoeNinjaPriceFetcher.LastFetchUtc).TotalMinutes);
-                ImGui.TextColored(new Vector4(0.5f, 0.8f, 0.5f, 1f), this.F("stashvalue.loaded", "{0} items | {1} min ago", PoeNinjaPriceFetcher.LoadedItemCount, mins));
+                ImGui.TextColored(ImGuiTheme.Success, this.F("stashvalue.loaded", "{0} items | {1} min ago", PoeNinjaPriceFetcher.LoadedItemCount, mins));
             }
         }
 
         private void DrawDebugWindow()
         {
-            ImGui.Begin("StashValue Debugger");
+            UiWindow.Begin("StashValue Debugger");
             ImGui.Text($"Stash: {priced.Count(s => !s.Inventory)} | Inventory: {priced.Count(s => s.Inventory)} | Priced: {priced.Count(s => s.ValueText.Length > 0)}");
             var gameUi = Core.States.InGameStateObject.GameUi;
             if (gameUi != null)
@@ -267,7 +268,7 @@ namespace StashValue
                 if (Settings.ShowDebugInfo)
                 {
                     fg.AddRect(slot.Pos, slot.Pos + slot.Size, 0xFFFF00FFu, 0f, ImDrawFlags.None, 2f);
-                    fg.AddText(font, fontSize, slot.Pos, 0xFFFFFFFFu, $"E: {slot.Ptr.ToString("X")}");
+                    fg.AddLabel(fontSize, slot.Pos, 0xFFFFFFFFu, $"E: {slot.Ptr.ToString("X")}");
                 }
 
                 if (slot.Inventory ? Settings.ShowInventoryOverlay : Settings.ShowOverlay)
@@ -290,15 +291,13 @@ namespace StashValue
                                 slot.Pos.Y + slot.Size.Y - fontSize + this.Settings.PriceOffsetY);
 
                             // Draw background chip
-                            fg.AddRectFilled(
+                            fg.AddPlate(
                                 drawPos - new Vector2(3f, 1f),
                                 drawPos + new Vector2(textWidth + 3f, fontSize + 1f),
-                                0xB0000000u,
-                                3f);
+                                0xB0000000u);
 
                             // Draw shadowed text
-                            fg.AddText(font, fontSize, drawPos + new Vector2(1f, 1f), 0xCC000000u, valueText);
-                            fg.AddText(font, fontSize, drawPos, ImGui.ColorConvertFloat4ToU32(this.Settings.TextColor), valueText);
+                            fg.AddLabel(fontSize, drawPos, ImGui.ColorConvertFloat4ToU32(this.Settings.TextColor), valueText);
                         }
                         catch
                         {

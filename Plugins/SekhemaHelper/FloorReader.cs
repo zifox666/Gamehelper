@@ -1,5 +1,6 @@
 namespace SekhemaHelper
 {
+    using GameHelper.Ui;
     using GameHelper;
     using GameHelper.RemoteObjects.Components;
     using GameHelper.Utils;
@@ -293,8 +294,8 @@ namespace SekhemaHelper
                 var ts = ImGui.CalcTextSize(text);
                 var tp = new Vector2(at.X - (ts.X * 0.5f), at.Y - 10f - ts.Y);
                 var pad = new Vector2(3f, 1f);
-                dl.AddRectFilled(tp - pad, tp + ts + pad, labelBg, 2f);
-                dl.AddText(font, fontPx, tp, labelFg, text);
+                dl.AddPlate(tp - pad, tp + ts + pad, labelBg);
+                dl.AddLabel(fontPx, tp, labelFg, text);
             }
         }
 

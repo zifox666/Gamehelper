@@ -1,0 +1,171 @@
+{
+  "Enable": false,
+  "ToggleKey": 119,
+  "LeaderName": "",
+  "Scenario": 2,
+  "Followers": [
+    {
+      "Name": ""
+    },
+    {
+      "Name": ""
+    }
+  ],
+  "ControlMode": 0,
+  "StartFollowDistance": 25,
+  "StopFollowDistance": 12,
+  "StickMagnitude": 1.0,
+  "EnableStuckRecovery": true,
+  "EnablePathfinding": true,
+  "RepathIntervalMs": 500,
+  "RepathTargetMove": 15,
+  "MaxPathDistance": 1500,
+  "EnableTransitionFollow": true,
+  "LeaderLostMs": 600,
+  "TransitionSearchRadius": 60,
+  "TransitionInteractDistance": 14,
+  "TransitionRetryMs": 1500,
+  "TransitionMaxAttempts": 6,
+  "TransitionPathKeywords": "AreaTransition,Portal,Waypoint,Checkpoint,Stairs",
+  "InteractButton": "A",
+  "ButtonHoldMs": 80,
+  "ClickRadiusPx": 220,
+  "ClickIntervalMs": 120,
+  "ScreenMarginPx": 40,
+  "PauseOnPanels": true,
+  "EnableKeyMapping": false,
+  "SwitchPadKey": 117,
+  "KeyMapPausesFollow": true,
+  "ManualOverrideMs": 1500,
+  "ShowActivePadOverlay": true,
+  "KeyBindings": [
+    {
+      "Enabled": true,
+      "Key": 87,
+      "Output": 16,
+      "Target": 0
+    },
+    {
+      "Enabled": true,
+      "Key": 83,
+      "Output": 17,
+      "Target": 0
+    },
+    {
+      "Enabled": true,
+      "Key": 65,
+      "Output": 18,
+      "Target": 0
+    },
+    {
+      "Enabled": true,
+      "Key": 68,
+      "Output": 19,
+      "Target": 0
+    },
+    {
+      "Enabled": true,
+      "Key": 32,
+      "Output": 0,
+      "Target": 0
+    },
+    {
+      "Enabled": true,
+      "Key": 81,
+      "Output": 2,
+      "Target": 0
+    },
+    {
+      "Enabled": true,
+      "Key": 69,
+      "Output": 3,
+      "Target": 0
+    },
+    {
+      "Enabled": true,
+      "Key": 82,
+      "Output": 1,
+      "Target": 0
+    },
+    {
+      "Enabled": true,
+      "Key": 70,
+      "Output": 5,
+      "Target": 0
+    },
+    {
+      "Enabled": true,
+      "Key": 67,
+      "Output": 4,
+      "Target": 0
+    },
+    {
+      "Enabled": true,
+      "Key": 90,
+      "Output": 6,
+      "Target": 0
+    },
+    {
+      "Enabled": true,
+      "Key": 88,
+      "Output": 7,
+      "Target": 0
+    },
+    {
+      "Enabled": true,
+      "Key": 49,
+      "Output": 14,
+      "Target": 0
+    },
+    {
+      "Enabled": true,
+      "Key": 50,
+      "Output": 15,
+      "Target": 0
+    },
+    {
+      "Enabled": true,
+      "Key": 51,
+      "Output": 12,
+      "Target": 0
+    },
+    {
+      "Enabled": true,
+      "Key": 52,
+      "Output": 13,
+      "Target": 0
+    },
+    {
+      "Enabled": true,
+      "Key": 9,
+      "Output": 8,
+      "Target": 0
+    },
+    {
+      "Enabled": false,
+      "Key": 38,
+      "Output": 20,
+      "Target": 0
+    },
+    {
+      "Enabled": false,
+      "Key": 40,
+      "Output": 21,
+      "Target": 0
+    },
+    {
+      "Enabled": false,
+      "Key": 37,
+      "Output": 22,
+      "Target": 0
+    },
+    {
+      "Enabled": false,
+      "Key": 39,
+      "Output": 23,
+      "Target": 0
+    }
+  ],
+  "ShowDebugWindow": false,
+  "DrawFollowLine": true
+}

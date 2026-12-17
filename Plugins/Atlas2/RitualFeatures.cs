@@ -1,5 +1,6 @@
 namespace Atlas2
 {
+    using GameHelper.Ui;
     using GameHelper;
     using GameHelper.RemoteObjects.States.InGameStateObjects;
     using GameHelper.RemoteObjects.UiElement;
@@ -1246,9 +1247,9 @@ namespace Atlas2
                     var ts = ImGui.CalcTextSize(label);
                     var pad = new Vector2(4, 2) * uiScale;
                     var pos = new Vector2(pc.X - ts.X * 0.5f, pc.Y - ts.Y - 12f * uiScale);
-                    drawList.AddRectFilled(pos - pad, pos + ts + pad, pillBg, 3f * uiScale);
+                    drawList.AddPlate(pos - pad, pos + ts + pad, pillBg);
                     drawList.AddRect(pos - pad, pos + ts + pad, col, 3f * uiScale);
-                    drawList.AddText(pos, col, label);
+                    drawList.AddLabel(pos, col, label);
                 }
             }
         }
@@ -1257,11 +1258,11 @@ namespace Atlas2
         // its own text scale is the user-set RitualPlannerFontScale).
         private void DrawPlannerWindow()
         {
-            using var _ = new FontScaleScope(Math.Clamp(Settings.RitualPlannerFontScale, 0.5f, 3.0f));
+            using var _ = UiFonts.Scaled(Math.Clamp(Settings.RitualPlannerFontScale, 0.5f, 3.0f));
 
             ImGui.SetNextWindowSize(new Vector2(760, 500), ImGuiCond.FirstUseEver);
             bool open = true;
-            if (!ImGui.Begin(this.Loc.Title("atlas.planner_title", "Head of the king Rewards", "AtlasRitualPlanner"), ref open))
+            if (!UiWindow.Begin(this.Loc.Title("atlas.planner_title", "Head of the king Rewards", "AtlasRitualPlanner"), ref open))
             {
                 ImGui.End();
                 return;

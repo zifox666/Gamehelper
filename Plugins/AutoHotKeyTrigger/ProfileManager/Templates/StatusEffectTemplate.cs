@@ -53,6 +53,7 @@ namespace AutoHotKeyTrigger.ProfileManager.Templates
             }
             else
             {
+                ImGui.AlignTextToFramePadding();
                 ImGui.Text(AhkText.T("template.player_has_debuff", "Player has (de)buff"));
                 ImGui.SameLine();
                 ImGui.InputText(AhkText.Label("template.with", "with", "StatusEffectWith"), ref buffId, 200);

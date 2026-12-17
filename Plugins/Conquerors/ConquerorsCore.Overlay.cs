@@ -4,16 +4,17 @@
 
 namespace Conquerors
 {
+    using GameHelper.Ui;
     using System.Numerics;
     using ImGuiNET;
 
     public sealed partial class ConquerorsCore
     {
-        private static readonly Vector4 Gold = new(1f, 0.82f, 0.34f, 1f);
-        private static readonly Vector4 Green = new(0.47f, 1f, 0.59f, 1f);
-        private static readonly Vector4 Red = new(1f, 0.53f, 0.46f, 1f);
-        private static readonly Vector4 Neutral = new(0.88f, 0.9f, 0.95f, 1f);
-        private static readonly Vector4 BasePowerGray = new(0.65f, 0.65f, 0.65f, 1f);
+        private static readonly Vector4 Gold = ImGuiTheme.Gold;
+        private static readonly Vector4 Green = ImGuiTheme.Success;
+        private static readonly Vector4 Red = ImGuiTheme.Danger;
+        private static readonly Vector4 Neutral = ImGuiTheme.TextBright;
+        private static readonly Vector4 BasePowerGray = ImGuiTheme.TextMuted;
         private static uint Color(Vector4 color) => ImGui.ColorConvertFloat4ToU32(color);
 
         private string Row(bool front) => front ? this.PluginText.T("row.front", "Front") : this.PluginText.T("row.back", "Back");
@@ -24,8 +25,7 @@ namespace Conquerors
             var screen = ImGui.GetIO().DisplaySize;
             ImGui.SetNextWindowPos(new Vector2(16, 24), ImGuiCond.FirstUseEver);
             ImGui.SetNextWindowSize(new Vector2(Math.Min(screen.X * 0.65f, font * 52), 0), ImGuiCond.Always);
-            ImGui.SetNextWindowBgAlpha(0.91f);
-            var open = ImGui.Begin(this.PluginText.Title("window.title", "Conquerors · Battle planner", "ConquerorsPlanner"),
+            var open = UiWindow.Begin(this.PluginText.Title("window.title", "Conquerors · Battle planner", "ConquerorsPlanner"),
                 ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoResize);
             try
             {
@@ -202,12 +202,12 @@ namespace Conquerors
             scale = Math.Min(scale, maxWidth / Math.Max(1f, bounds.X));
             var extent = bounds * scale + new Vector2(6f, 4f);
             var pos = box.Min + new Vector2(right ? width - extent.X - 2f : 2f, 2f);
-            draw.AddRectFilled(pos, pos + extent, 0xE51A1310u, 2f);
+            draw.AddPlate(pos, pos + extent);
             var origin = pos + new Vector2(3f, 2f);
             var fontSize = ImGui.GetFontSize() * scale;
-            draw.AddText(ImGui.GetFont(), fontSize, origin + new Vector2((bounds.X - top.X) * scale, 0), Color(color), label);
+            draw.AddLabel(fontSize, origin + new Vector2((bounds.X - top.X) * scale, 0), Color(color), label);
             if (basePower != null)
-                draw.AddText(ImGui.GetFont(), fontSize, origin + new Vector2(bounds.X - bottom.X, top.Y) * scale,
+                draw.AddLabel(fontSize, origin + new Vector2(bounds.X - bottom.X, top.Y) * scale,
                     Color(BasePowerGray), basePower);
         }
     }

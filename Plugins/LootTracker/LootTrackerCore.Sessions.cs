@@ -1,5 +1,6 @@
 namespace LootTracker
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.IO;
@@ -329,7 +330,7 @@ namespace LootTracker
 
             ImGui.SetNextWindowSize(new System.Numerics.Vector2(760, 380), ImGuiCond.FirstUseEver);
             bool open = true;
-            if (ImGui.Begin(this.Loc.Title("lt.session_history", "Session history", "lt_session_history"), ref open))
+            if (UiWindow.Begin(this.Loc.Title("lt.session_history", "Session history", "lt_session_history"), ref open))
             {
                 if (ImGui.Button(this.L("lt.refresh", "Refresh")))
                 {
@@ -410,7 +411,7 @@ namespace LootTracker
 
             ImGui.SetNextWindowSize(new System.Numerics.Vector2(620, 420), ImGuiCond.FirstUseEver);
             bool open = true;
-            if (ImGui.Begin($"{this.L("lt.session", "Session")} {rec.StartUtc.ToLocalTime():yyyy-MM-dd HH:mm}###session_detail", ref open))
+            if (UiWindow.Begin($"{this.L("lt.session", "Session")} {rec.StartUtc.ToLocalTime():yyyy-MM-dd HH:mm}###session_detail", ref open))
             {
                 int maps = rec.Maps.Count;
                 double totalEx = rec.TotalEx();
@@ -500,7 +501,7 @@ namespace LootTracker
 
             ImGui.SetNextWindowSize(new System.Numerics.Vector2(420, 360), ImGuiCond.FirstUseEver);
             bool open = true;
-            if (ImGui.Begin($"{this.L("lt.loot", "Loot")} — {m.Name}###map_loot", ref open))
+            if (UiWindow.Begin($"{this.L("lt.loot", "Loot")} — {m.Name}###map_loot", ref open))
             {
                 ImGui.TextColored(m.ProfitEx >= 0 ? GreenCol : RedCol, divHist
                     ? $"{m.ProfitEx / rate:+0.##;-0.##;0} div"

@@ -4,6 +4,7 @@
 
 namespace LootValue
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.Globalization;
@@ -280,12 +281,12 @@ namespace LootValue
                         "status.loading_provider",
                         "Loading from {0}...",
                         PoeNinjaPriceFetcher.ActiveSourceName);
-                ImGui.TextColored(new Vector4(0.7f, 0.7f, 0.2f, 1f), status);
+                ImGui.TextColored(ImGuiTheme.Warning, status);
             }
             else if (PoeNinjaPriceFetcher.LastFetchUtc > DateTime.MinValue)
             {
                 var mins = Math.Max(0, (int)(DateTime.UtcNow - PoeNinjaPriceFetcher.LastFetchUtc).TotalMinutes);
-                ImGui.TextColored(new Vector4(0.5f, 0.8f, 0.5f, 1f), this.PluginText.F("status.loaded_items", "{0} items | {1} min ago", PoeNinjaPriceFetcher.LoadedItemCount, mins));
+                ImGui.TextColored(ImGuiTheme.Success, this.PluginText.F("status.loaded_items", "{0} items | {1} min ago", PoeNinjaPriceFetcher.LoadedItemCount, mins));
             }
         }
 
@@ -414,18 +415,16 @@ namespace LootValue
         /// at the given top-left screen position. Shared by world-space and loot-tag modes.</summary>
         private void DrawValueLabel(ImDrawListPtr fg, ImFontPtr font, float baseSize, Vector2 pos, string text, uint color, bool highlight)
         {
-            const uint shadow = 0xCC000000u;
             var fontSize = highlight ? this.Settings.HighlightFontSize : this.Settings.FontSize;
             var bold = highlight && this.Settings.HighlightBold;
             var textWidth = ImGui.CalcTextSize(text).X * (fontSize / baseSize);
 
-            fg.AddRectFilled(pos - new Vector2(3f, 1f), pos + new Vector2(textWidth + 3f, fontSize + 1f), 0xB0000000u, 3f);
-            fg.AddText(font, fontSize, pos + new Vector2(1f, 1f), shadow, text);
-            fg.AddText(font, fontSize, pos, color, text);
+            fg.AddPlate(pos - new Vector2(3f, 1f), pos + new Vector2(textWidth + 3f, fontSize + 1f), 0xB0000000u);
+            fg.AddLabel(fontSize, pos, color, text);
             if (bold)
             {
                 // Faux-bold: redraw offset by 1px so the glyphs thicken.
-                fg.AddText(font, fontSize, pos + new Vector2(1f, 0f), color, text);
+                fg.AddText(UiFonts.Nearest(fontSize, text), fontSize, pos + new Vector2(1f, 0f), color, text);
             }
         }
 
@@ -1105,7 +1104,7 @@ namespace LootValue
         private void DrawSlotDiagnosticsWindow()
         {
             ImGui.SetNextWindowSize(new Vector2(720f, 420f), ImGuiCond.FirstUseEver);
-            if (ImGui.Begin(
+            if (UiWindow.Begin(
                     this.PluginText.Title("diagnostics.slots.window_title", "LootValue Slot Diagnostics", "LootValueSlotDiagnostics"),
                     ref this.Settings.ShowSlotDebugInfo))
             {
@@ -1165,7 +1164,7 @@ namespace LootValue
                 if (this.Settings.ShowSlotDebugInfo)
                 {
                     foreground.AddRect(position, position + slot.Size, 0xFFFF00FFu, 0f, ImDrawFlags.None, 2f);
-                    foreground.AddText(font, fontSize, position, 0xFFFFFFFFu, $"E: {slot.ItemAddress.ToInt64():X}");
+                    foreground.AddLabel(fontSize, position, 0xFFFFFFFFu, $"E: {slot.ItemAddress.ToInt64():X}");
                 }
 
                 if (!drawPrices || hidePrices) continue;
@@ -1173,13 +1172,11 @@ namespace LootValue
                 var drawPosition = new Vector2(
                     position.X + this.Settings.SlotOffsetX,
                     position.Y + slot.Size.Y - fontSize + this.Settings.SlotOffsetY);
-                foreground.AddRectFilled(
+                foreground.AddPlate(
                     drawPosition - new Vector2(3f, 1f),
                     drawPosition + new Vector2(textWidth + 3f, fontSize + 1f),
-                    0xB0000000u,
-                    3f);
-                foreground.AddText(font, fontSize, drawPosition + new Vector2(1f, 1f), 0xCC000000u, slot.ValueText);
-                foreground.AddText(font, fontSize, drawPosition, color, slot.ValueText);
+                    0xB0000000u);
+                foreground.AddLabel(fontSize, drawPosition, color, slot.ValueText);
             }
         }
 
@@ -1273,7 +1270,7 @@ namespace LootValue
         private void DrawDiagnosticsWindow()
         {
             ImGui.SetNextWindowSize(new Vector2(580, 440), ImGuiCond.FirstUseEver);
-            if (ImGui.Begin(this.PluginText.Title("diagnostics.window_title", "LootValue Diagnostics", "LootValueDiagnostics"), ref this.Settings.DiagnosticsMode))
+            if (UiWindow.Begin(this.PluginText.Title("diagnostics.window_title", "LootValue Diagnostics", "LootValueDiagnostics"), ref this.Settings.DiagnosticsMode))
             {
                 ImGui.TextUnformatted(this.diagSummary);
                 ImGui.Separator();

@@ -1,5 +1,6 @@
 namespace AmanamuVoidAlert
 {
+    using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
     using System.Diagnostics;
@@ -26,7 +27,6 @@ namespace AmanamuVoidAlert
 
         private static readonly uint InsideColor = ImGui.ColorConvertFloat4ToU32(new Vector4(180f / 255f, 80f / 255f, 1f, 1f));
         private static readonly uint OutsideColor = ImGui.ColorConvertFloat4ToU32(new Vector4(80f / 255f, 1f, 120f / 255f, 1f));
-        private static readonly uint TextShadowColor = ImGui.ColorConvertFloat4ToU32(new Vector4(0f, 0f, 0f, 230f / 255f));
 
         private readonly Dictionary<uint, TrackedMonster> tracked = new();
         private readonly Stopwatch enableTimer = Stopwatch.StartNew();
@@ -377,8 +377,7 @@ namespace AmanamuVoidAlert
                         var textPos = new Vector2(
                             screenPos.X - textSize.X * 0.5f,
                             screenPos.Y - this.Settings.LabelYOffset - textSize.Y);
-                        fgDraw.AddText(textPos + Vector2.One, TextShadowColor, label);
-                        fgDraw.AddText(textPos, color, label);
+                        fgDraw.AddLabel(textPos, color, label);
                     }
                 }
 
@@ -408,8 +407,7 @@ namespace AmanamuVoidAlert
                         : this.PluginText.F("overlay.edge_outside", "VOID {0:0} OUT", tracked.Distance);
                     var edgeTextSize = ImGui.CalcTextSize(edgeText);
                     var edgeTextPos = new Vector2(arrowPos.X - edgeTextSize.X * 0.5f, arrowPos.Y + 22f);
-                    fgDraw.AddText(edgeTextPos + Vector2.One, TextShadowColor, edgeText);
-                    fgDraw.AddText(edgeTextPos, color, edgeText);
+                    fgDraw.AddLabel(edgeTextPos, color, edgeText);
                 }
 
                 this.tracked[kv.Key] = tracked;
@@ -424,7 +422,7 @@ namespace AmanamuVoidAlert
         private void DrawDebugWindow(AreaInstance area)
         {
             ImGui.SetNextWindowSize(new Vector2(820f, 460f), ImGuiCond.FirstUseEver);
-            if (!ImGui.Begin(this.PluginText.Title("debug.window_title", "Amanamu Void Alert Debug", "AmanamuVoidAlertDebug"), ref this.Settings.ShowDebugWindow))
+            if (!UiWindow.Begin(this.PluginText.Title("debug.window_title", "Amanamu Void Alert Debug", "AmanamuVoidAlertDebug"), ref this.Settings.ShowDebugWindow))
             {
                 ImGui.End();
                 return;
@@ -688,7 +686,7 @@ namespace AmanamuVoidAlert
             var p2 = back + perp * (size * 0.55f);
             var p3 = back - perp * (size * 0.55f);
             draw.AddTriangleFilled(tip, p2, p3, color);
-            draw.AddTriangle(tip, p2, p3, TextShadowColor, 2f);
+            draw.AddTriangle(tip, p2, p3, 0xE6000000u, 2f);
         }
 
         private static Vector2 ClampToScreenEdge(Vector2 center, Vector2 dir, float width, float height, float margin)
