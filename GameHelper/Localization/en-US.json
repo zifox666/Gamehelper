@@ -152,5 +152,21 @@
   "perf.count": "Count",
   "perf.name": "Name",
   "perf.avg_call": "Avg (Call)",
-  "perf.avg_frame": "Avg (Frame)"
+  "perf.avg_frame": "Avg (Frame)",
+
+  "prices.title": "Prices",
+  "prices.source": "Price source",
+  "prices.fallback": "Automatic fallback active: {0}",
+  "prices.league": "League",
+  "prices.league_softcore": "Softcore",
+  "prices.league_hardcore": "Hardcore",
+  "prices.custom_league": "Type the league name manually",
+  "prices.refresh_leagues": "Refresh league list",
+  "prices.league_replaced": "League \"{0}\" has ended; switched to \"{1}\".",
+  "prices.refresh_interval": "Refresh interval (min)",
+  "prices.refresh_now": "Refresh prices now",
+  "prices.loading": "Loading...",
+  "prices.loaded": "{0}: {1} items | {2} min ago",
+  "prices.divine_rate": "1 Divine = {0:F1} Exalted",
+  "prices.error": "{0}: {1}"
 }

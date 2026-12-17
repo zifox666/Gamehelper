@@ -12,11 +12,5 @@
   "stashvalue.font_scale": "字体缩放",
   "stashvalue.offset_x": "水平偏移",
   "stashvalue.offset_y": "垂直偏移",
-  "stashvalue.text_color": "文字颜色",
-  "stashvalue.price_source": "价格来源",
-  "stashvalue.league": "联盟",
-  "stashvalue.refresh_interval": "刷新间隔（分钟）",
-  "stashvalue.refresh_now": "立即刷新价格",
-  "stashvalue.loading": "加载中...",
-  "stashvalue.loaded": "{0} 个物品 | {1} 分钟前"
+  "stashvalue.text_color": "文字颜色"
 }

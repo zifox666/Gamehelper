@@ -1,17 +1,19 @@
-namespace LootTracker
+// <copyright file="NinjaPrices.cs" company="None">
+// Copyright (c) None. All rights reserved.
+// </copyright>
+
+#nullable enable
+
+namespace GameHelper.Prices
 {
     using System;
     using System.Collections.Generic;
-    using System.IO;
-    using System.Net.Http;
     using System.Text;
     using System.Threading.Tasks;
-    using Newtonsoft.Json;
     using Newtonsoft.Json.Linq;
 
-    public enum PriceSyncStatus { Idle, Syncing, Ready, Error }
-
-    // Fetches PoE2 prices from poe.ninja and exposes them keyed by in-game item name.
+    // Prices from poe.ninja in Exalted, keyed by item name and by the language-independent art id.
+    // Shared by every plugin; fetched by PriceService.
     //
     // poe.ninja's PoE2 economy API returns 3 top-level fields per overview type:
     //   core.rates.exalted        → 1 Divine in Exalted Orb units (the conversion rate)
@@ -21,7 +23,7 @@ namespace LootTracker
     // We join lines+items on id, multiply primaryValue by the exalted rate, and keep the result
     // keyed by a normalized form of `name` (lowercase + alphanumerics only) so in-game names like
     // "Mystic Alloy" / "Orb of Alchemy" match regardless of spacing/case quirks.
-    public sealed class PriceCache
+    public sealed class NinjaPrices
     {
         // poe.ninja PoE2 has TWO economy endpoint families. Both share the response shape we need
         // (core.rates.exalted = 1 Divine in Exalted; lines[].primaryValue = price in Divine), but
@@ -51,8 +53,6 @@ namespace LootTracker
             "UniqueCharms", "UniqueJewels", "UniqueSanctumRelics", "UniqueTablets", "PrecursorTablets",
         };
 
-        private static readonly HttpClient http = CreateHttpClient();
-
         // poe.ninja quotes every `primaryValue` in the league's OWN base currency -- named by
         // `core.primary` -- and `core.rates` says how many of each OTHER currency one base unit buys,
         // so the base currency itself is absent from `rates`. The base is per league, not fixed:
@@ -61,7 +61,7 @@ namespace LootTracker
         // Reading rates.exalted unconditionally therefore returned 0 in Forbidden Rites, every price
         // became primaryValue * 0, and the panel showed no prices at all while the requests all
         // answered 200 with full rows -- nothing in the fetch path looked wrong.
-        private static void ReadRates(JObject parsed, out double baseToEx, out double divToEx)
+        private static void ReadRates(JObject parsed, out double baseToEx, out double divToEx, out double chaosToEx)
         {
             var core = parsed["core"];
             var rates = core?["rates"];
@@ -75,15 +75,10 @@ namespace LootTracker
             baseToEx = Per("exalted");
             var divPerBase = Per("divine");
             divToEx = divPerBase > 0 ? baseToEx / divPerBase : 0;
+            var chaosPerBase = Per("chaos");
+            chaosToEx = chaosPerBase > 0 ? baseToEx / chaosPerBase : 0;
         }
 
-
-        private static HttpClient CreateHttpClient()
-        {
-            var c = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-            c.DefaultRequestHeaders.UserAgent.ParseAdd("LootTracker/1.0 (gamehelper2-fork plugin)");
-            return c;
-        }
 
         private readonly object gate = new();
         private Dictionary<string, double> pricesExalted = new(StringComparer.Ordinal);
@@ -95,10 +90,17 @@ namespace LootTracker
         private Dictionary<string, string> namesByArt = new(StringComparer.Ordinal);
         private Dictionary<string, string> iconsByArt = new(StringComparer.Ordinal);
 
-        public PriceSyncStatus Status { get; private set; } = PriceSyncStatus.Idle;
         public DateTime LastSyncUtc { get; private set; } = DateTime.MinValue;
         public string LastError { get; private set; } = string.Empty;
         public double DivineToExaltedRate { get; private set; }
+
+        // Price of one Chaos Orb in Exalted; 0 = unknown.
+        public double ChaosToExaltedRate { get; private set; }
+
+        // League the loaded prices belong to; empty while nothing is loaded.
+        public string League { get; private set; } = string.Empty;
+
+        private static string CacheFile => PriceService.CacheFile("ninja_prices.json");
 
         public int PriceCount
         {
@@ -158,68 +160,33 @@ namespace LootTracker
             }
         }
 
-        // Load a previously-saved snapshot. Returns true if the file existed AND its data is
-        // within the TTL — caller skips a network refresh in that case. A return of false with
-        // a populated Status (Ready) means stale data is loaded and usable while a refresh runs.
-        //
-        // `expectedLeague` guards against showing another league's prices: the snapshot records the
-        // league it was fetched for, and a mismatch is rejected BEFORE the dictionaries are filled,
-        // so the overlay never gets a chance to render foreign prices as fresh. A pre-League cache
-        // file deserializes to "" and therefore never matches — one extra price reload on the first
-        // launch of this version, deliberately preferred over trusting an unlabeled cache.
-        public bool TryLoadFromDisk(string filePath, int ttlMinutes, string expectedLeague)
+        // A snapshot of another league is ignored, so foreign prices are never shown as fresh.
+        internal void TryLoadFromDisk(string league)
         {
-            try
-            {
-                if (!File.Exists(filePath)) return false;
-                var content = File.ReadAllText(filePath);
-                var dto = JsonConvert.DeserializeObject<PriceCacheDto>(content);
-                if (dto == null || dto.Prices == null) return false;
-                if (!string.Equals(dto.League ?? string.Empty, expectedLeague ?? string.Empty, StringComparison.OrdinalIgnoreCase))
-                {
-                    return false;
-                }
-
-                lock (this.gate)
-                {
-                    this.pricesExalted = new Dictionary<string, double>(dto.Prices, StringComparer.Ordinal);
-                    this.pricesByArt = dto.ArtPrices != null
-                        ? new Dictionary<string, double>(dto.ArtPrices, StringComparer.Ordinal)
-                        : new Dictionary<string, double>(StringComparer.Ordinal);
-                    this.namesByArt = dto.ArtNames != null
-                        ? new Dictionary<string, string>(dto.ArtNames, StringComparer.Ordinal)
-                        : new Dictionary<string, string>(StringComparer.Ordinal);
-                    this.iconsByArt = dto.ArtIcons != null
-                        ? new Dictionary<string, string>(dto.ArtIcons, StringComparer.Ordinal)
-                        : new Dictionary<string, string>(StringComparer.Ordinal);
-                    this.DivineToExaltedRate = dto.DivineToExaltedRate;
-                    this.LastSyncUtc = dto.LastSyncUtc;
-                    this.Status = PriceSyncStatus.Ready;
-                }
-
-                var age = DateTime.UtcNow - this.LastSyncUtc;
-                return age <= TimeSpan.FromMinutes(Math.Max(1, ttlMinutes)) && this.iconsByArt.Count > 0;
-            }
-            catch (Exception ex)
-            {
-                lock (this.gate) this.LastError = $"load failed: {ex.Message}";
-                return false;
-            }
+            var dto = PriceService.ReadCache<NinjaPriceDto>(CacheFile);
+            if (dto?.Prices == null || !string.Equals(dto.League, league, StringComparison.OrdinalIgnoreCase)) return;
+            lock (this.gate) this.Apply(dto);
         }
 
-        // Fire-and-forget. Status flips to Syncing → Ready / Error. Safe to spam-call:
-        // a second call while one is in flight returns immediately.
-        public void StartRefresh(string league, string filePath)
+        internal void Clear()
         {
-            lock (this.gate)
-            {
-                if (this.Status == PriceSyncStatus.Syncing) return;
-                this.Status = PriceSyncStatus.Syncing;
-            }
-            _ = Task.Run(() => this.RefreshAsync(league, filePath));
+            lock (this.gate) this.Apply(new NinjaPriceDto());
         }
 
-        private async Task RefreshAsync(string league, string filePath)
+        private void Apply(NinjaPriceDto dto)
+        {
+            this.pricesExalted = new Dictionary<string, double>(dto.Prices, StringComparer.Ordinal);
+            this.pricesByArt = new Dictionary<string, double>(dto.ArtPrices, StringComparer.Ordinal);
+            this.namesByArt = new Dictionary<string, string>(dto.ArtNames, StringComparer.Ordinal);
+            this.iconsByArt = new Dictionary<string, string>(dto.ArtIcons, StringComparer.Ordinal);
+            this.DivineToExaltedRate = dto.DivineToExaltedRate;
+            this.ChaosToExaltedRate = dto.ChaosToExaltedRate;
+            this.LastSyncUtc = dto.LastSyncUtc;
+            this.League = dto.League;
+            this.LastError = string.Empty;
+        }
+
+        internal async Task<bool> FetchAsync(PriceSession session, string league, Func<bool> isCurrent)
         {
             try
             {
@@ -230,7 +197,11 @@ namespace LootTracker
                 var aggregatedArt = new Dictionary<string, double>(StringComparer.Ordinal);
                 var aggregatedArtNames = new Dictionary<string, string>(StringComparer.Ordinal);
                 var aggregatedArtIcons = new Dictionary<string, string>(StringComparer.Ordinal);
+                var artAliases = new Dictionary<string, string>(StringComparer.Ordinal);
+                // Each category answers with the exchange rates of its own last update, which can be
+                // hours apart. Currency comes first and its rates are used for everything.
                 double divToEx = 0;
+                double chaosToEx = 0;
 
                 // The API expects the economyLeagues `name` verbatim ("Runes of Aldur"), NOT the web
                 // slug ("runesofaldur") — the slug yields 200 with an empty body.
@@ -240,6 +211,9 @@ namespace LootTracker
                 // One bad overview type (404 / renamed slug) must not nuke every other price, so
                 // each type is fetched independently and failures are collected, not thrown.
                 var failedTypes = new List<string>();
+
+                // Nothing has worked so far: an unknown league or no connection, so stop asking.
+                bool Unreachable() => failedTypes.Count >= 3 && aggregated.Count == 0;
 
                 // Per-FAMILY tallies of "answered 200 and parsed" vs "actually carried rows". Kept
                 // apart because the two families react differently to an unknown type (exchange →
@@ -254,18 +228,19 @@ namespace LootTracker
 
                 foreach (var type in ExchangeTypes)
                 {
+                    if (Unreachable()) break;
                     try
                     {
                         var url = $"https://poe.ninja/poe2/api/economy/exchange/current/overview?league={leagueParam}&type={type}";
-                        using var resp = await http.GetAsync(url).ConfigureAwait(false);
-                        resp.EnsureSuccessStatusCode();
-                        var json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        var json = await session.GetAsync(url).ConfigureAwait(false)
+                                   ?? throw new InvalidOperationException("request failed");
 
                         var parsed = JObject.Parse(json);
                         exchangeOk++;
                         exchangeRows += (parsed["lines"] as JArray)?.Count ?? 0;
-                        ReadRates(parsed, out var localRate, out var localDivToEx);
-                        if (localDivToEx > 0) divToEx = localDivToEx;
+                        ReadRates(parsed, out var localRate, out var localDivToEx, out var localChaosToEx);
+                        if (divToEx <= 0) (divToEx, chaosToEx) = (localDivToEx, localChaosToEx);
+                        if (localDivToEx > 0) localRate *= divToEx / localDivToEx;
 
                         var nameById = new Dictionary<string, string>(StringComparer.Ordinal);
                         // {ninjaId → bare art-id} and {ninjaId → grade}, plus {bare art → set of grades}
@@ -324,6 +299,13 @@ namespace LootTracker
                             var shared = gradesPerArt[art].Count > 1;
                             var artKey = (shared && grade > 1) ? art + grade.ToString() : art;
                             artById[kv.Key] = artKey;
+                            // Some game ids carry the tier digit even though each tier has its own
+                            // icon; offer that spelling too, unless a real item owns the key.
+                            if (!shared && grade > 1 && !char.IsDigit(art[^1]))
+                            {
+                                artAliases[Normalize(art + grade.ToString())] = Normalize(art);
+                            }
+
                             // art-id → English name for ALL items (priced or not), so the overlay can
                             // show a readable label regardless of client language.
                             if (nameById.TryGetValue(kv.Key, out var nm))
@@ -390,18 +372,19 @@ namespace LootTracker
                 // so these mostly populate the English-name table and the art→name label map for now.
                 foreach (var type in ItemTypes)
                 {
+                    if (Unreachable()) break;
                     try
                     {
                         var url = $"https://poe.ninja/poe2/api/economy/stash/current/item/overview?league={leagueParam}&type={type}";
-                        using var resp = await http.GetAsync(url).ConfigureAwait(false);
-                        resp.EnsureSuccessStatusCode();
-                        var json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        var json = await session.GetAsync(url).ConfigureAwait(false)
+                                   ?? throw new InvalidOperationException("request failed");
 
                         var parsed = JObject.Parse(json);
                         itemOk++;
                         itemRows += (parsed["lines"] as JArray)?.Count ?? 0;
-                        ReadRates(parsed, out var localRate, out var localDivToEx);
-                        if (localDivToEx > 0) divToEx = localDivToEx;
+                        ReadRates(parsed, out var localRate, out var localDivToEx, out var localChaosToEx);
+                        if (divToEx <= 0) (divToEx, chaosToEx) = (localDivToEx, localChaosToEx);
+                        if (localDivToEx > 0) localRate *= divToEx / localDivToEx;
                         var rate = localRate > 0 ? localRate : divToEx;
 
                         if (parsed["lines"] is JArray lines)
@@ -481,41 +464,60 @@ namespace LootTracker
                     aggregated[Normalize("Divine Orb")] = divToEx;
                 }
 
-                lock (this.gate)
+                foreach (var (alias, key) in artAliases)
                 {
-                    this.pricesExalted = aggregated;
-                    this.pricesByArt = aggregatedArt;
-                    this.namesByArt = aggregatedArtNames;
-                    this.iconsByArt = aggregatedArtIcons;
-                    this.DivineToExaltedRate = divToEx;
-                    this.LastSyncUtc = DateTime.UtcNow;
-                    this.Status = PriceSyncStatus.Ready;
-                    this.LastError = failedTypes.Count == 0
-                        ? string.Empty
-                        : $"league \"{leagueName}\": partial — skipped {string.Join(", ", failedTypes)}";
+                    if (aggregatedArt.TryGetValue(key, out var price)) aggregatedArt.TryAdd(alias, price);
+                    if (aggregatedArtNames.TryGetValue(key, out var name)) aggregatedArtNames.TryAdd(alias, name);
+                    if (aggregatedArtIcons.TryGetValue(key, out var icon)) aggregatedArtIcons.TryAdd(alias, icon);
                 }
 
-                var dto = new PriceCacheDto
+                var dto = new NinjaPriceDto
                 {
-                    League = league.Trim(),
-                    LastSyncUtc = this.LastSyncUtc,
+                    League = leagueName,
+                    LastSyncUtc = DateTime.UtcNow,
                     DivineToExaltedRate = divToEx,
+                    ChaosToExaltedRate = chaosToEx,
                     Prices = aggregated,
                     ArtPrices = aggregatedArt,
                     ArtNames = aggregatedArtNames,
                     ArtIcons = aggregatedArtIcons,
                 };
-                Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
-                File.WriteAllText(filePath, JsonConvert.SerializeObject(dto, Formatting.Indented));
+                lock (this.gate)
+                {
+                    // The league was changed while this was loading.
+                    if (!isCurrent()) return true;
+
+                    // Categories that failed this time keep their last known prices.
+                    if (failedTypes.Count > 0 && string.Equals(this.League, leagueName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        KeepMissing(this.pricesExalted, dto.Prices);
+                        KeepMissing(this.pricesByArt, dto.ArtPrices);
+                        KeepMissing(this.namesByArt, dto.ArtNames);
+                        KeepMissing(this.iconsByArt, dto.ArtIcons);
+                        if (dto.DivineToExaltedRate <= 0) dto.DivineToExaltedRate = this.DivineToExaltedRate;
+                        if (dto.ChaosToExaltedRate <= 0) dto.ChaosToExaltedRate = this.ChaosToExaltedRate;
+                    }
+
+                    this.Apply(dto);
+                    if (failedTypes.Count > 0)
+                    {
+                        this.LastError = $"partial: skipped {string.Join(", ", failedTypes)}";
+                    }
+                }
+
+                PriceService.WriteCache(CacheFile, dto);
+                return true;
             }
             catch (Exception ex)
             {
-                lock (this.gate)
-                {
-                    this.Status = PriceSyncStatus.Error;
-                    this.LastError = ex.Message;
-                }
+                lock (this.gate) this.LastError = ex.Message;
+                return false;
             }
+        }
+
+        private static void KeepMissing<T>(Dictionary<string, T> old, Dictionary<string, T> target)
+        {
+            foreach (var (key, value) in old) target.TryAdd(key, value);
         }
 
         // Lowercase + drop everything that isn't a-z 0-9. Matches what the game UI shows
@@ -570,12 +572,13 @@ namespace LootTracker
             return s;
         }
 
-        private sealed class PriceCacheDto
+        private sealed class NinjaPriceDto
         {
             public DateTime LastSyncUtc { get; set; }
             public double DivineToExaltedRate { get; set; }
-            // League this snapshot was fetched for (poe.ninja API `name`). Empty in files written by
-            // a pre-2026-09 build → treated as "unknown league" and rejected on load.
+
+            public double ChaosToExaltedRate { get; set; }
+
             public string League { get; set; } = string.Empty;
 
             public Dictionary<string, double> Prices { get; set; } = new();

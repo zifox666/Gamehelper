@@ -1275,7 +1275,7 @@ namespace Atlas2
             // roll; a chain matches when ANY selected reward is in it. Stored as '|'-joined
             // short labels so it survives restarts.
             EnsureRewardOptions();
-            bool refreshed = rewardPrices.Refresh(DllDirectory);
+            bool refreshed = rewardPrices.Refresh();
             bool changedOrder = ImGui.Checkbox(L("atlas.price_sort", "Sort by estimated total"), ref Settings.SortRitualByPrice);
             ImGui.SameLine();
             ImGui.TextDisabled(rewardPrices.League == null ? L("atlas.price_wait", "Waiting for price cache") :

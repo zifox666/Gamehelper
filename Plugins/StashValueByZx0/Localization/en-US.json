@@ -12,11 +12,5 @@
   "stashvalue.font_scale": "Font Scale",
   "stashvalue.offset_x": "Horizontal Offset",
   "stashvalue.offset_y": "Vertical Offset",
-  "stashvalue.text_color": "Text Color",
-  "stashvalue.price_source": "Price Source",
-  "stashvalue.league": "League",
-  "stashvalue.refresh_interval": "Refresh interval (min)",
-  "stashvalue.refresh_now": "Refresh prices now",
-  "stashvalue.loading": "Loading...",
-  "stashvalue.loaded": "{0} items | {1} min ago"
+  "stashvalue.text_color": "Text Color"
 }

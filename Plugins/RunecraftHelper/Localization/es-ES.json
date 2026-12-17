@@ -1,18 +1,7 @@
 {
   "settings.intro": "RunecraftHelper: mientras el panel de combinaciones de runas está abierto en el juego, el precio Exalted de poe.ninja se muestra en el borde derecho de cada fila de recompensa visible. El nombre de la recompensa proviene del propio juego (cualquier idioma del cliente).",
   "settings.poeninja": "Ajustes de poe.ninja",
-  "settings.league": "Liga",
-  "settings.refresh_interval": "Intervalo de actualización (min)",
-  "settings.refresh_now": "Actualizar ahora",
 
-  "status.syncing": "sincronizando…",
-  "status.ready_nodata": "listo (aún sin datos)",
-  "status.updated_ago": "actualizado hace {0}",
-  "status.error": "error: {0}",
-  "status.idle": "inactivo",
-  "status.label": "Estado: {0}",
-  "status.items_cached": "Objetos en caché: {0}",
-  "status.divine_rate": "1 Divine = {0:F2} Exalted",
 
   "tab.monoliths": "Monolitos de runas",
   "tab.expedition": "Expedición",

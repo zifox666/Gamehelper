@@ -1,18 +1,7 @@
 {
   "settings.intro": "RunecraftHelper：ゲーム内のルーン組み合わせパネルが開いている間、表示中の各報酬行の右端に poe.ninja の Exalted 価格を描画します。表示される報酬名はゲーム自身のもの（任意のクライアント言語）です。",
   "settings.poeninja": "poe.ninja 設定",
-  "settings.league": "リーグ",
-  "settings.refresh_interval": "更新間隔（分）",
-  "settings.refresh_now": "今すぐ更新",
 
-  "status.syncing": "同期中…",
-  "status.ready_nodata": "準備完了（データなし）",
-  "status.updated_ago": "{0} 前に更新",
-  "status.error": "エラー：{0}",
-  "status.idle": "待機中",
-  "status.label": "状態：{0}",
-  "status.items_cached": "キャッシュ済みアイテム：{0}",
-  "status.divine_rate": "1 Divine = {0:F2} Exalted",
 
   "tab.monoliths": "ルーンモノリス",
   "tab.expedition": "探検",

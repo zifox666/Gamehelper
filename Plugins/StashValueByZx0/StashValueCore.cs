@@ -5,6 +5,7 @@
 namespace StashValue
 {
     // Adapted and inspired by LootValue (GameHelper2 upstream) and RitualHelper (by caio).
+    using GameHelper.Prices;
     using GameHelper.Ui;
     using System;
     using System.Collections.Generic;
@@ -57,16 +58,7 @@ namespace StashValue
                 }
             }
 
-            if (!Settings.LeagueMigrated)
-            {
-                if (string.Equals(Settings.League, "Runes of Aldur", StringComparison.OrdinalIgnoreCase))
-                    Settings.League = "Conquerors of Wraeclast";
-                Settings.LeagueMigrated = true;
-                SaveSettings();
-            }
-
-            PoeNinjaPriceFetcher.Configure(this.Settings.PriceSource, this.Settings.League ?? string.Empty, this.Settings.RefreshIntervalMin);
-            PoeNinjaPriceFetcher.Initialize(this.DllDirectory);
+            PriceService.Need(PriceData.Market);
         }
 
         /// <inheritdoc/>
@@ -130,42 +122,11 @@ namespace StashValue
             changed |= ImGui.ColorEdit4(this.L("stashvalue.text_color", "Text Color"), ref this.Settings.TextColor);
 
             ImGui.Separator();
-            ImGui.Text(this.L("stashvalue.price_source", "Price Source"));
-            if (ImGui.RadioButton("poe2scout", this.Settings.PriceSource == PoeNinjaPriceFetcher.SourcePoe2Scout))
-            {
-                this.Settings.PriceSource = PoeNinjaPriceFetcher.SourcePoe2Scout;
-                changed = true;
-            }
-            ImGui.SameLine();
-            if (ImGui.RadioButton("poe.ninja", this.Settings.PriceSource == PoeNinjaPriceFetcher.SourcePoeNinja))
-            {
-                this.Settings.PriceSource = PoeNinjaPriceFetcher.SourcePoeNinja;
-                changed = true;
-            }
-
-            changed |= ImGui.InputText(this.L("stashvalue.league", "League"), ref this.Settings.League, 64);
-            changed |= ImGui.SliderInt(this.L("stashvalue.refresh_interval", "Refresh interval (min)"), ref this.Settings.RefreshIntervalMin, 1, 120);
+            PriceService.DrawSettings(PriceData.Market);
 
             if (changed)
             {
                 this.SaveSettings();
-            }
-
-            if (ImGui.Button(this.L("stashvalue.refresh_now", "Refresh prices now")))
-            {
-                PoeNinjaPriceFetcher.Configure(this.Settings.PriceSource, this.Settings.League ?? string.Empty, this.Settings.RefreshIntervalMin);
-                PoeNinjaPriceFetcher.ForceRefresh(this.DllDirectory, ignoreCooldown: true);
-            }
-
-            ImGui.SameLine();
-            if (PoeNinjaPriceFetcher.IsFetching)
-            {
-                ImGui.TextColored(ImGuiTheme.Warning, this.L("stashvalue.loading", "Loading..."));
-            }
-            else if (PoeNinjaPriceFetcher.LastFetchUtc > DateTime.MinValue)
-            {
-                var mins = Math.Max(0, (int)(DateTime.UtcNow - PoeNinjaPriceFetcher.LastFetchUtc).TotalMinutes);
-                ImGui.TextColored(ImGuiTheme.Success, this.F("stashvalue.loaded", "{0} items | {1} min ago", PoeNinjaPriceFetcher.LoadedItemCount, mins));
             }
         }
 
@@ -210,8 +171,7 @@ namespace StashValue
         {
             if (Core.States.GameCurrentState != GameStateTypes.InGameState) return;
 
-            PoeNinjaPriceFetcher.Configure(this.Settings.PriceSource, this.Settings.League ?? string.Empty, this.Settings.RefreshIntervalMin);
-            PoeNinjaPriceFetcher.RefreshIfNeeded();
+            PriceService.Need(PriceData.Market);
 
             if (this.Settings.ShowDebugInfo)
             {
@@ -232,7 +192,7 @@ namespace StashValue
             var snapshot = VisibleStashSlots.Read();
             if (!ReferenceEquals(snapshot, lastSnapshot))
             {
-                var fetched = PoeNinjaPriceFetcher.LastFetchUtc;
+                var fetched = MarketPrices.LastFetchUtc;
                 var previous = new Dictionary<VisibleStashSlots.Slot, string>(priceLabels, ReferenceEqualityComparer.Instance);
                 priceLabels.Clear();
                 priced.Clear();
@@ -325,14 +285,14 @@ namespace StashValue
             {
                 foreach (var key in ArtKeyVariants(artBasename))
                 {
-                    if (PoeNinjaPriceFetcher.TryResolveDisplayName(key, out var uniqueName) &&
-                        !PoeNinjaPriceFetcher.IsGenericLookupName(uniqueName))
+                    if (MarketPrices.TryResolveDisplayName(key, out var uniqueName) &&
+                        !MarketPrices.IsGenericLookupName(uniqueName))
                     {
                         itemName = uniqueName;
                         break;
                     }
 
-                    if (PoeNinjaPriceFetcher.HasPriceDataForName(key))
+                    if (MarketPrices.HasPriceDataForName(key))
                     {
                         itemName = key;
                         break;
@@ -343,14 +303,14 @@ namespace StashValue
             if (string.IsNullOrWhiteSpace(itemName)) itemName = internalName;
 
             var modLines = ItemModHelper.GetModLines(item);
-            var price = PoeNinjaPriceFetcher.GetPrice(itemName, modLines, internalName, fullItemPath);
+            var price = MarketPrices.GetPrice(itemName, modLines, internalName, fullItemPath);
             if (price == null) return false;
 
             var stack = item.TryGetComponent<Stack>(out var stackComp) && stackComp.Count > 1 ? stackComp.Count : 1;
             var priceChaos = price.PriceChaos * stack;
 
-            var priced = new PoeNinjaPrice { PriceChaos = priceChaos };
-            var (displayValue, displayCurrency) = PoeNinjaPriceFetcher.GetDisplayPrice(priced, this.Settings.DisplayCurrency);
+            var priced = new MarketPrice { PriceChaos = priceChaos };
+            var (displayValue, displayCurrency) = MarketPrices.GetDisplayPrice(priced, this.Settings.DisplayCurrency);
 
             if (this.Settings.MinValueEx > 0f && displayValue < this.Settings.MinValueEx)
             {

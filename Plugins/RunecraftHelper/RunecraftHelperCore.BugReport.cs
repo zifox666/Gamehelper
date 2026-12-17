@@ -214,8 +214,8 @@ namespace RunecraftHelper
             sb.AppendLine($"area tags  : [{string.Join(",", this.areaContentTags)}] read_ok={this.areaContentTagsOk}" +
                           "   (HF9 per-area recipe gate; read_ok=false means the gate is not enforced)");
 
-            sb.AppendLine($"prices     : league=\"{this.Settings.League}\" custom={this.Settings.UseCustomLeague} " +
-                          $"status={this.priceCache.Status} names={this.priceCache.PriceCount} " +
+            sb.AppendLine($"prices     : league=\"{GameHelper.Prices.PriceService.League}\" " +
+                          $"refreshing={GameHelper.Prices.PriceService.IsRefreshing} names={this.priceCache.PriceCount} " +
                           $"div->ex={this.priceCache.DivineToExaltedRate:F1} " +
                           $"synced={(this.priceCache.LastSyncUtc == DateTime.MinValue ? "never" : this.priceCache.LastSyncUtc.ToString("yyyy-MM-dd HH:mm") + "Z")}");
             if (!string.IsNullOrEmpty(this.priceCache.LastError))

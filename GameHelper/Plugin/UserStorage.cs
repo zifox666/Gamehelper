@@ -78,7 +78,7 @@ public static class UserStorage
         }
 
         // Last, because the presence of core_settings.json marks the install as no longer fresh.
-        foreach (var file in new[] { "plugins.json", "core_settings.json" })
+        foreach (var file in new[] { "plugins.json", "price_settings.json", "core_settings.json" })
             Import(Path.Combine(defaults, file), Path.Combine(configs, file));
     }
 
