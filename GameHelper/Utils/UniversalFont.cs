@@ -15,9 +15,10 @@ namespace GameHelper.Utils
     ///     the whole overlay (every plugin draws through the shared ImGui atlas, so they all benefit).
     ///
     ///     One merged font is built (first source that has a glyph wins; later sources only fill gaps):
-    ///       1. DejaVuSans      — pretty Latin + Cyrillic + Greek (priority for those).
-    ///       2. the configured GH font (<see cref="GameHelper.Settings.State.FontPathName"/>) — keeps
-    ///          the user's language pretty (e.g. CJK), merged so it only fills DejaVu's gaps.
+    ///       1. a CJK configured font (<see cref="GameHelper.Settings.State.FontPathName"/>, e.g.
+    ///          msyh.ttc) as the base with the full CJK range — one consistent face for Chinese.
+    ///       2. DejaVuSans      — Latin + Cyrillic + Greek (the base when the configured font is not CJK;
+    ///          a non-CJK configured font is then merged after it to fill its gaps).
     ///       3. GNU Unifont     — fallback over the whole BMP (CJK/Arabic/Hebrew/Thai/Armenian/…).
     ///
     ///     Gated by <see cref="GameHelper.Settings.State.UniversalFont"/>; when off, the normal
@@ -100,41 +101,58 @@ namespace GameHelper.Utils
                 var fonts = io.Fonts;
                 fonts.Clear(); // start from a known-empty atlas regardless of prior state
 
-                // The full-BMP Unifont fallback is ~65k glyphs; with ImGui's default oversampling the
-                // packed atlas can exceed D3D11's 16384px max texture dimension, and CreateTexture2D
-                // then fails with E_INVALIDARG. Unifont is a bitmap font so oversampling adds nothing —
-                // force 1x and widen the atlas so the height stays well under the limit.
+                // The full-BMP Unifont fallback is tens of thousands of glyphs; keep the atlas wide so its
+                // height stays under D3D11's 16384px texture limit.
                 fonts.TexDesiredWidth = 8192;
 
                 var cfg = new ImFontConfigPtr(cfgRaw);
                 cfg.SizePixels = size;
-                cfg.OversampleH = 1;
-                cfg.OversampleV = 1;
 
+                bool haveUser = !string.IsNullOrEmpty(userFont) && File.Exists(userFont) &&
+                                !string.Equals(userFont, dejaVu, StringComparison.OrdinalIgnoreCase);
+                bool haveDejaVu = File.Exists(dejaVu);
                 bool haveBase = false;
 
-                // 1) DejaVuSans — Latin + Cyrillic + Greek.
-                if (File.Exists(dejaVu))
-                {
-                    cfg.MergeMode = false;
-                    fonts.AddFontFromFileTTF(dejaVu, size, cfg, fonts.GetGlyphRangesCyrillic());
-                    haveBase = true;
-                }
+                // For a CJK font (e.g. msyh.ttc) the user font is the BASE: it supplies Latin AND every
+                // CJK glyph it has, so a line of Chinese never mixes in glyphs from another font. With
+                // DejaVu first and only the "common" Chinese range from the user font, every less common
+                // character fell through to Unifont (a 16px bitmap font) and rendered visibly larger or
+                // smaller than its neighbours; DejaVu's Latin also sat on a different baseline.
+                bool cjkFirst = haveUser && IsCjk(userLang);
 
-                // 2) The configured GH font (keeps the user's language pretty), merged so it only fills
-                //    glyphs DejaVu lacks. Skip if it's missing or the same file as DejaVu.
-                if (!string.IsNullOrEmpty(userFont) && File.Exists(userFont) &&
-                    !string.Equals(userFont, dejaVu, StringComparison.OrdinalIgnoreCase))
+                void AddTtf(string path, IntPtr range)
                 {
                     cfg.MergeMode = haveBase;
-                    fonts.AddFontFromFileTTF(userFont, size, cfg, RangeFor(fonts, userLang));
+                    cfg.OversampleH = 2; // ImGui default: smooth outline fonts
+                    cfg.OversampleV = 1;
+                    fonts.AddFontFromFileTTF(path, size, cfg, range);
                     haveBase = true;
                 }
 
-                // 3) Unifont fallback over the whole BMP — fills everything still missing.
+                if (cjkFirst)
+                {
+                    AddTtf(userFont, RangeFor(fonts, userLang, wide: true));
+                }
+
+                // DejaVuSans: Latin + Cyrillic + Greek (base for non-CJK users, gap filler otherwise).
+                if (haveDejaVu)
+                {
+                    AddTtf(dejaVu, fonts.GetGlyphRangesCyrillic());
+                }
+
+                // Non-CJK configured font (e.g. Thai): merged so it only fills glyphs DejaVu lacks.
+                if (haveUser && !cjkFirst)
+                {
+                    AddTtf(userFont, RangeFor(fonts, userLang, wide: true));
+                }
+
+                // Unifont over the whole BMP: last resort for anything still missing. It is a bitmap
+                // font, so oversampling adds nothing but atlas size.
                 if (File.Exists(unifont))
                 {
                     cfg.MergeMode = haveBase;
+                    cfg.OversampleH = 1;
+                    cfg.OversampleV = 1;
                     fonts.AddFontFromFileTTF(unifont, size, cfg, fullBmpPtr);
                     haveBase = true;
                 }
@@ -148,8 +166,17 @@ namespace GameHelper.Utils
             });
         }
 
-        private static IntPtr RangeFor(ImFontAtlasPtr fonts, FontGlyphRangeType lang) => lang switch
+        private static bool IsCjk(FontGlyphRangeType lang) => lang is
+            FontGlyphRangeType.ChineseSimplifiedCommon or FontGlyphRangeType.ChineseFull or
+            FontGlyphRangeType.Japanese or FontGlyphRangeType.Korean;
+
+        // wide: in the merged font, load the FULL CJK block from a Chinese/Japanese font instead of the
+        // "common" subset, since anything left out would otherwise fall through to bitmap Unifont.
+        // (ChineseFull also covers kana, so it suits a Japanese font too.)
+        private static IntPtr RangeFor(ImFontAtlasPtr fonts, FontGlyphRangeType lang, bool wide = false) => lang switch
         {
+            FontGlyphRangeType.ChineseSimplifiedCommon when wide => fonts.GetGlyphRangesChineseFull(),
+            FontGlyphRangeType.Japanese when wide => fonts.GetGlyphRangesChineseFull(),
             FontGlyphRangeType.ChineseSimplifiedCommon => fonts.GetGlyphRangesChineseSimplifiedCommon(),
             FontGlyphRangeType.ChineseFull => fonts.GetGlyphRangesChineseFull(),
             FontGlyphRangeType.Japanese => fonts.GetGlyphRangesJapanese(),
