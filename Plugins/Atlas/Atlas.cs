@@ -2368,8 +2368,8 @@ namespace Atlas
             }
 
             ImGui.EndTooltip();
-            ImGui.PopStyleColor(2);
-            ImGui.PopStyleVar(3);
+            ImGui.PopStyleColor();
+            ImGui.PopStyleVar();
         }
 
         // Line colour of the enabled Target entry (in a group with paths on) that routes to this
