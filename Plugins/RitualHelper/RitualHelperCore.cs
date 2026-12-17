@@ -53,7 +53,7 @@ namespace RitualHelper
         private string observedHash = string.Empty;
         private bool observedController;
         private static readonly int[] ControllerGridPath = { 21, 2, 1, 18, 0, 14 };
-        private static readonly int[] KeyboardGridPath = { 76, 13 };
+        private static readonly int[] KeyboardGridPath = { 80, 13 }; // PoE2 1.0.0c (was 76), same as LootValue
         private DateTime nextPriceRecomputeUtc = DateTime.MinValue;
 
         private IntPtr scannedGridAddr = IntPtr.Zero;

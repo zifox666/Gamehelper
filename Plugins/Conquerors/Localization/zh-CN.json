@@ -22,5 +22,7 @@
   "summary.required": "需求 {0:N0}",
   "summary.suggested": "建议 {0:N0}",
   "hint.roster": "打开你的军队以纳入预备队部队。",
-  "summary.best": "最高有效战力 · {0}"
+  "summary.best": "最高有效战力 · {0}",
+  "settings.about.title": "关于",
+  "settings.about.credit": "Conquerors 的大部分界面重制自 Arsenic 为 OriathHub 编写的插件。"
 }

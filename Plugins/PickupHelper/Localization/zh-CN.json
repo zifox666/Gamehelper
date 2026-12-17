@@ -24,5 +24,6 @@
   "settings.whitelist.count": "{0} 件物品。在游戏中将光标悬停在物品上并按下添加键。",
   "button.delete": "X",
   "debug.press_to_add": "按 {0} 加入白名单",
-  "window.debug": "PickupHelper 调试"
+  "window.debug": "PickupHelper 调试",
+  "settings.categories.assassin_coins": "刺客硬币（普洛斯佩罗的硬币）"
 }

@@ -358,7 +358,8 @@ namespace Atlas2
         // the line length (5 + map_ritual_rite_additional_maps, runtime stat id 0x6685).
         // The first hop is a UiElement field shifted from 0x320 to 0x308 in 0.5.5. Probe both
         // layouts and accept only a vector whose byte span is a whole number of 0x28 entries.
-        // 2026-12-17 live: 0x310 (stat vector n=184, 0x6686=20, 0x6685=1). The field follows the panel's
+        // 1.0.0c: both Ritual selection handlers load panel + 0x310 before following +0x1B0
+        // (upstream RE); 2026-12-17 live: 0x310 (stat vector n=184, 0x6686=20, 0x6685=1). The field follows the panel's
         // per-patch shifts, so every 8-byte slot in a window around it is probed; the last one that
         // worked is tried first.
         private const int RitualStatsBaseDefault = 0x310;

@@ -170,6 +170,13 @@
             DrawUnifiedCategories();
 
             ImGui.SliderFloat(this.L("atlas.path_thickness", "Path Thickness"), ref Settings.PathLineThickness, 1.0f, 8.0f);
+            ImGui.Checkbox(PluginText.Label("atlas.path_outlines", "Outline Paths", "pathOutlines"),
+                ref Settings.PathOutlines);
+            ImGui.SameLine();
+            ColorSwatch("##PathOutlineColor", ref Settings.PathOutlineColor);
+            if (Settings.PathOutlines)
+                ImGui.SliderFloat(PluginText.Label("atlas.path_outline_thickness", "Path Outline Thickness", "pathOutlineThickness"),
+                    ref Settings.PathOutlineThickness, 0.5f, 6f, "%.1f px");
 
             ImGui.SeparatorText(this.L("atlas.atlas_settings", "Atlas Settings"));
             ImGui.Checkbox(this.L("atlas.hide_completed", "Hide Completed Maps"), ref Settings.HideCompletedMaps);
@@ -242,6 +249,15 @@
             {
                 ImGui.SameLine();
                 ColorSwatch("##AtlasGraphLineColor", ref Settings.AtlasGraphLineColor);
+                ImGui.SliderFloat(PluginText.Label("atlas.graph_thickness", "Graph Line Thickness", "graphThickness"),
+                    ref Settings.AtlasGraphThickness, 1f, 10f, "%.1f");
+                ImGui.Checkbox(PluginText.Label("atlas.graph_outlines", "Outline Graph Lines", "graphOutlines"),
+                    ref Settings.AtlasGraphOutlines);
+                ImGui.SameLine();
+                ColorSwatch("##AtlasGraphOutlineColor", ref Settings.AtlasGraphOutlineColor);
+                if (Settings.AtlasGraphOutlines)
+                    ImGui.SliderFloat(PluginText.Label("atlas.graph_outline_thickness", "Graph Outline Thickness", "graphOutlineThickness"),
+                        ref Settings.AtlasGraphOutlineThickness, 0.5f, 6f, "%.1f px");
                 ImGui.SliderFloat(this.L("atlas2.graph_x", "Graph X-Offset"), ref Settings.AtlasGraphOffsetX, -200f, 200f);
                 ImGui.SliderFloat(this.L("atlas2.graph_y", "Graph Y-Offset"), ref Settings.AtlasGraphOffsetY, -200f, 200f);
             }
@@ -481,7 +497,10 @@
                 if (Settings.ShowAtlasGraph)
                 {
                     drawList.ChannelsSetCurrent(ChannelGrid);
-                    float lineTh = MathF.Max(1f, uiScale * 2.5f);
+                    float lineTh = MathF.Max(1f, uiScale * Settings.AtlasGraphThickness);
+                    uint lineColor = ImGuiHelper.Color(Settings.AtlasGraphLineColor);
+                    float outline = Settings.AtlasGraphOutlines ? Settings.AtlasGraphOutlineThickness : 0f;
+                    uint outlineColor = ImGuiHelper.Color(Settings.AtlasGraphOutlineColor);
 
                     static bool IsCanonical(StdTuple2D<int> a, StdTuple2D<int> b)
                     {
@@ -506,7 +525,7 @@
                             if (!srcOnScreen && !screenBounds.Contains(da.X, da.Y))
                                 continue;
 
-                            drawList.AddLine(sa, da, ImGuiHelper.Color(Settings.AtlasGraphLineColor), lineTh);
+                            DrawAtlasLine(drawList, sa, da, lineColor, lineTh, outline, outlineColor);
                         }
                     }
                 }
@@ -915,8 +934,19 @@
             return path;
         }
 
+        private float PathOutlineWidth => Settings.PathOutlines ? Settings.PathOutlineThickness : 0f;
+
+        private static void DrawAtlasLine(ImDrawListPtr draw, Vector2 from, Vector2 to, uint color,
+            float thickness, float outlineWidth, uint outlineColor)
+        {
+            // The slider measures pixels on each side.
+            if (outlineWidth > 0f)
+                draw.AddLine(from, to, outlineColor, thickness + 2f * outlineWidth);
+            draw.AddLine(from, to, color, thickness);
+        }
+
         // Draw consecutive node centers with dots at each hop.
-        private static void DrawNodePath(
+        private void DrawNodePath(
             ImDrawListPtr drawList,
             List<StdTuple2D<int>> path,
             Dictionary<StdTuple2D<int>, Vector2> centers,
@@ -925,6 +955,7 @@
             RectangleF screenBounds)
         {
             drawList.ChannelsSetCurrent(ChannelLines);
+            uint outlineColor = ImGuiHelper.Color(Settings.PathOutlineColor);
             Vector2? prev = null;
             foreach (var g in path)
             {
@@ -936,7 +967,7 @@
                     if (screenBounds.Contains(prev.Value.X, prev.Value.Y)
                         || screenBounds.Contains(c.X, c.Y))
                     {
-                        drawList.AddLine(prev.Value, c, color, thickness);
+                        DrawAtlasLine(drawList, prev.Value, c, color, thickness, PathOutlineWidth, outlineColor);
                     }
                 }
                 prev = c;
