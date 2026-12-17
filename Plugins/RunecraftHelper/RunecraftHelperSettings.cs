@@ -26,6 +26,19 @@ namespace RunecraftHelper
         Divine = 2,
     }
 
+    // How the Expedition planner values a dig (user's three styles, 2026-12-17).
+    //   SmallMap  -- 5-charge map expedition: monoliths + logbook flags, spare charges on flag clusters.
+    //   RelicFarm -- "养遗物" (Grand): front-load Opulent/Power and many small remnants, end on the big one.
+    //   Rush      -- "跑刀" (Grand): only what pays now -- recipe rewards and the chests on the ground.
+    //   Auto      -- SmallMap on a normal map, RelicFarm on a Grand one.
+    public enum ExpPlaystyle
+    {
+        Auto = 0,
+        SmallMap = 1,
+        RelicFarm = 2,
+        Rush = 3,
+    }
+
     // A named set of weights keyed by a LANGUAGE-INDEPENDENT internal id (reward MinimapIcon name, or
     // ExpeditionRelic mod id). Profiles let the user keep several presets (e.g. one buff profile per build /
     // per farming goal) and switch between them from the planner window. Storing by internal id means a client
@@ -184,6 +197,40 @@ namespace RunecraftHelper
         // it off forever. Sim/ still assigns it to compare the router with and without chain steering.
         [JsonIgnore]
         public bool RuneChainAffectsRoute = true;
+
+        // Remnant farming: every remnant completed earlier in the chain gives every LATER remnant's
+        // monsters this much more rarity (additive: 4 before it = +200%). Remnant monsters only, not
+        // runic-monster flags or chests. Community remnant-farming guide, confirmed by the user.
+        public float RuneChainRarityPerRemnantPct = 50f;
+
+        // The known-bugged combinations (RuneChainBuggedRecipes: a native Life eats monsters / a native
+        // Bond eats drops in them) are valued like this many sockets unless Power is already inherited.
+        // 0 = off (value them at full size).
+        public int RuneChainBuggedComboSockets = 4;
+
+        // Planner playstyle (see ExpPlaystyle).
+        public ExpPlaystyle ExpPlaystyle = ExpPlaystyle.Auto;
+
+        // Rush ("跑刀"): ex a buried chest is worth to the planner, plain and logbook (faction) chests.
+        public float ExpRushChestEx = 10f;
+        public float ExpRushLogbookChestEx = 50f;
+
+        // Re-plan by itself when the only thing that changed is a monolith's recipes or runes (a reroll),
+        // instead of waiting for Run. Everything else still waits for Run.
+        public bool ExpAutoReplanOnReroll = true;
+
+        // Reroll advice on the monolith labels/window: an unlocked monolith whose best reward is under
+        // this many Divine Orbs is marked for a reroll -- unless it can propagate one of RerollKeepRunes,
+        // or it is the big remnant the plan ends on. A known-bugged combination is marked too (unless Power
+        // is inherited). The guide's rule: "under 1 divine I roll for more sockets / better runes".
+        public bool RerollAdviceEnabled = true;
+        public float RerollBelowDivine = 1f;
+
+        // The low-reward advice only applies up to this many sockets: a bigger remnant is worth farming
+        // for its waves whatever its reward, and costs more to roll (user, 2026-12-17: "rolling a 6 is a
+        // waste"). Does not limit the bugged-combination advice.
+        public int RerollMaxSockets = 5;
+        public string RerollKeepRunes = "Opulent,Power,Bond,Death,Time,Rebirth";
 
         // Show the per-monolith debug window: pick a nearby monolith and dump everything the offer
         // rule uses (anchor/p/N, sockets-vs-station N, area level, addresses, and the full offered
@@ -349,6 +396,11 @@ namespace RunecraftHelper
 
         // Map "+% to explosion radius" modifier (0–100). Effective blast radius = 35 × (1 + %/100).
         public int ExpBlastRadiusPct = 0;
+
+        // Placement tolerance: the planner counts a target as covered only within (100 - this)% of the blast
+        // radius, so a charge put down a little off the marked spot still catches it. The drawn ring keeps
+        // the true radius. User report 2026-12-17: every target sat on the very edge and was easy to miss.
+        public int ExpCoverMarginPct = 20;
 
         // Fallback total explosive count used ONLY when the in-game controller can't be read (the HUD widget's
         // +0x378 controller pointer is null — a fragile UI path that can drift). The player sets this to match

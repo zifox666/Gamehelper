@@ -67,6 +67,10 @@ namespace RunecraftHelper
             Core.States.InGameStateObject.GameUi.IsAnyLargePanelOpen;
 
         private const int GateStep = 0;
+        private static readonly uint[] ControllerWrapperFlags = { 0x502EF1, 0x542EF3, 0x542EF3, 0x502EF1 };
+        private readonly int[] controllerWrapperPath = new int[ControllerWrapperFlags.Length];
+        private bool controllerPathKnown;
+        private long controllerSearchNextTicks;
 
         // The scroll viewport (the fixed-size clip window) is the element matched at this fp step —
         // PanelFlagFingerprints[2] = 0x00502EF7, the recipes-container's grandparent. Live reads
@@ -337,6 +341,22 @@ namespace RunecraftHelper
                         "so the label names that rune instead of a price that undersells it: \"[5] Opulent\".\n" +
                         "A monolith sealed by a currency reroll shows both, since neither can change any\n" +
                         "more and its recipe was force-picked at random: \"[5] 49 ex | Opulent\"."));
+                    ImGui.Spacing();
+                    ImGui.Checkbox(this.L("mono.reroll_advice", "Reroll advice"), ref this.Settings.RerollAdviceEnabled);
+                    if (this.Settings.RerollAdviceEnabled)
+                    {
+                        ImGui.SetNextItemWidth(120f);
+                        ImGui.InputFloat(this.L("mono.reroll_below", "Roll when best reward is under (div)"),
+                            ref this.Settings.RerollBelowDivine, 0.1f, 0.5f, "%.1f");
+                        if (this.Settings.RerollBelowDivine < 0f) this.Settings.RerollBelowDivine = 0f;
+                        ImGui.SetNextItemWidth(120f);
+                        ImGui.SliderInt(this.L("mono.reroll_max_sockets", "Only up to sockets"),
+                            ref this.Settings.RerollMaxSockets, 3, 10);
+                        ImGui.SetNextItemWidth(260f);
+                        ImGui.InputText(this.L("mono.reroll_keep", "Never roll away these runes"),
+                            ref this.Settings.RerollKeepRunes, 256);
+                    }
+
                     ImGui.Unindent();
                 }
 
@@ -717,6 +737,12 @@ namespace RunecraftHelper
             var res = this.WalkFp(gameUi, PanelFlagFingerprints, GateStep, 0);
             if (res != IntPtr.Zero) return res;
 
+            if (Core.GHSettings.EnableControllerMode)
+            {
+                res = this.ResolveControllerPanel(gameUi);
+                if (res != IntPtr.Zero) return res;
+            }
+
             if (!this.coopActive) return IntPtr.Zero;
 
             // A root that produced a hit stays valid while the co-op layout does.
@@ -757,6 +783,60 @@ namespace RunecraftHelper
                     this.coopPanelRoot = hitRoot;
                     return res;
                 }
+            }
+
+            return IntPtr.Zero;
+        }
+
+        private IntPtr ResolveControllerPanel(IntPtr gameUi)
+        {
+            // Re-follow the indices from the current root and validate each visible ancestor.
+            if (this.controllerPathKnown)
+            {
+                var node = gameUi;
+                for (int i = 0; i < ControllerWrapperFlags.Length; i++)
+                {
+                    node = this.GetChild(node, this.controllerWrapperPath[i]);
+                    if (!this.TryReadFlags(node, out var flags) || flags != ControllerWrapperFlags[i])
+                    {
+                        node = IntPtr.Zero;
+                        break;
+                    }
+                }
+
+                if (node != IntPtr.Zero)
+                {
+                    var panel = this.WalkFp(node, PanelFlagFingerprints, GateStep, 0);
+                    if (panel != IntPtr.Zero) return panel;
+                }
+
+                this.controllerPathKnown = false;
+            }
+
+            if (Environment.TickCount64 < this.controllerSearchNextTicks) return IntPtr.Zero;
+            this.controllerSearchNextTicks = Environment.TickCount64 + CoopSearchIntervalMs;
+            var found = this.FindControllerWrapper(gameUi, 0);
+            this.controllerPathKnown = found != IntPtr.Zero;
+            return found;
+        }
+
+        private IntPtr FindControllerWrapper(IntPtr node, int depth)
+        {
+            if (depth == ControllerWrapperFlags.Length)
+                return this.WalkFp(node, PanelFlagFingerprints, GateStep, 0);
+
+            if (!this.TryReadStdVector(node + UiElementChildrenOffset, out var first, out var last))
+                return IntPtr.Zero;
+            long count = ((long)last - (long)first) / IntPtr.Size;
+            if (count > 4000) return IntPtr.Zero;
+            for (int i = 0; i < count; i++)
+            {
+                var child = this.ReadPtr(first + i * IntPtr.Size);
+                if (!this.TryReadFlags(child, out var flags) || flags != ControllerWrapperFlags[depth]) continue;
+                var panel = this.FindControllerWrapper(child, depth + 1);
+                if (panel == IntPtr.Zero) continue;
+                this.controllerWrapperPath[depth] = i;
+                return panel;
             }
 
             return IntPtr.Zero;
@@ -1205,6 +1285,9 @@ namespace RunecraftHelper
         // propagate (Wisdom's experience-only).
         private const uint ColorRuneNeutral = 0xFF9A9A9Au;
 
+        // Cyan frame around the recipe row the route plan runs (packed ABGR).
+        private const uint ColorPlanPick = 0xFFFFD000u;
+
         // Reward metaId of the locked recipe for the sealed monolith the open panel belongs to (the
         // closest monolith). Set each frame in DrawUI; a visible panel row whose MetaId matches gets a
         // gold border. Empty = not a sealed monolith / highlight disabled → no border.
@@ -1232,8 +1315,17 @@ namespace RunecraftHelper
             //    so a transient geometry read miss can't shift the colour thresholds and flip every
             //    row green/yellow/red.
             this.rowScratch.Clear();
+
+            // The recipe the route plan runs on the open monolith (the plugin's one recommendation): its whole
+            // row gets a cyan frame, apart from the green "best price" and amber "best rune" rings.
+            var openMono = this.monolithViews.Find(v => v.PanelOpen);
+            string planId = openMono?.ChainBestRecipeId ?? string.Empty;
+            IntPtr planRow = IntPtr.Zero;
+
             foreach (var r in this.recipes)
             {
+                if (planId.Length > 0 && string.Equals(r.Id, planId, StringComparison.Ordinal)) planRow = r.RowAddress;
+
                 bool priced = this.TryGetRecipePrice(in r, out var unit);
 
                 // Match the locked row on metaId when it's available, else fall back to the reward
@@ -1322,6 +1414,13 @@ namespace RunecraftHelper
                             this.TryResolveRowGeometry(this.resolvedViewport, out vpPos, out vpSize);
             float clipTop = haveClip ? vpPos.Y : 0f;
             float clipBottom = haveClip ? vpPos.Y + vpSize.Y : 0f;
+
+            if (planRow != IntPtr.Zero && this.TryResolveRowGeometry(planRow, out var planPos, out var planSize))
+            {
+                float cy = planPos.Y + planSize.Y * 0.5f;
+                if (!haveClip || (cy >= clipTop && cy <= clipBottom))
+                    drawList.AddRect(planPos, planPos + planSize, ColorPlanPick, 4f, ImDrawFlags.None, 2.5f);
+            }
 
             foreach (var row in this.overlayRows)
             {

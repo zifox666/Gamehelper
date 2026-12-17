@@ -414,6 +414,12 @@ namespace RunecraftHelper
                         }
                     }
 
+                    if (v.RerollAdvised)
+                    {
+                        var tag = " " + this.L("mono.reroll_tag", "[roll]");
+                        parts.Add((tag, ColorRerollAdvice, ImGui.CalcTextSize(tag).X * k));
+                    }
+
                     float wide = 0f;
                     foreach (var part in parts) wide += part.Width;
                     var ts = new Vector2(wide, fontPx);
@@ -449,6 +455,10 @@ namespace RunecraftHelper
         // Reused across monoliths and frames -- this runs in the draw loop, and a per-label allocation
         // there is a per-frame allocation.
         private readonly List<(string Text, uint Col, float Width)> mapLabelParts = new();
+
+        // Orange "[roll]" tag on a monolith the reroll advice marks.
+        // Packed ABGR like the other label colours (a static ImGui call could run before any ImGui context).
+        private const uint ColorRerollAdvice = 0xFF268CFFu;
 
         // Between the price and the rune on a sealed monolith's label. Spaced, because the two halves are
         // different KINDS of fact and should not read as one phrase.
@@ -527,6 +537,9 @@ namespace RunecraftHelper
                         hdr = $"{panelMark}{v.AnchorName}  ·  hole {v.AnchorPos + 1}/{v.HoleCount}  ·  {v.Distance:F0}  ·  best {this.FormatPriceShort(best)}###m{v.EntityId}";
                     else
                         hdr = $"{panelMark}(anchor ?)  ·  {v.HoleCount} holes  ·  {v.Distance:F0}###m{v.EntityId}";
+
+                    if (v.RerollAdvised)
+                        hdr = hdr.Replace("###m", $"  ·  {this.L("mono.reroll_tag", "[roll]")} {v.RerollReason}###m");
 
                     // Header tint via the shared helper so it matches the map-overlay label exactly.
                     uint hdrColor = this.MonolithValueColor(best, maxBest, out bool colorHdr);
@@ -969,6 +982,7 @@ namespace RunecraftHelper
                 // Rune-chain value: the offered recipe with the highest JOINT (reward + propagated-rune)
                 // value. No-op unless the feature is on. See RunecraftHelperCore.RuneChain.cs.
                 this.RuneChainResolveBest(v);
+                this.RuneChainRerollAdvice(v);
 
                 // Foreign standalone monolith (current "modified Expedition" league): NOT part of the explosive
                 // dig — the player collects it by hand, so the chain planner must never anchor to it. The game's
@@ -1599,6 +1613,10 @@ namespace RunecraftHelper
             public double ChainBestEx;                     // the chain part of that joint best
             public string ChainBestRune = string.Empty;    // rune the joint-best recipe would propagate
             public string ChainBestRecipeId = string.Empty; // that recipe's Expedition2Recipes Id
+
+            // Reroll advice (RuneChainRerollAdvice): mark this monolith for a currency reroll, and why.
+            public bool RerollAdvised;
+            public string RerollReason = string.Empty;
 
             // Waves this monolith is EXPECTED to spawn: the length of the recipe already locked in, else of
             // the one we recommend, else its socket count. Feeds the "waves still ahead" count that prices

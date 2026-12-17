@@ -60,7 +60,7 @@ namespace RunecraftHelper
         {
             new RuneChainEntry { Rune = "Opulent", LootMult = 1.35f },
             new RuneChainEntry { Rune = "Bond", LootMult = 1.25f },
-            new RuneChainEntry { Rune = "Power", LootMult = 1.30f },
+            new RuneChainEntry { Rune = "Power", LootMult = 1.35f },   // T0 with Opulent (rev 2)
             new RuneChainEntry { Rune = "Time", LootMult = 1.18f },
             new RuneChainEntry { Rune = "Death", LootMult = 1.27f },
             new RuneChainEntry { Rune = "Rebirth", LootMult = 1.10f },
@@ -76,7 +76,7 @@ namespace RunecraftHelper
         };
 
         // Revision of the shipped defaults above. Bump it whenever one of their LootMults is corrected.
-        private const int RuneChainDefaultsRevision = 1;
+        private const int RuneChainDefaultsRevision = 2;
 
         // rev 1 (2026-09-12), both from the community tier list: Death was S tier all along but shipped
         // at 1.15, below Time; Oath was A tier while we shipped it as a penalty at 0.75 with Avoid set,
@@ -88,6 +88,10 @@ namespace RunecraftHelper
         {
             ("Death", 1.15f, 1.27f, false),
             ("Oath", 0.75f, 1.15f, false),
+
+            // rev 2 (2026-12-17): the remnant-farming guide the user follows rates Power top tier WITH
+            // Opulent, so its own uplift matches Opulent's; the empowerment of later runes stays on top.
+            ("Power", 1.30f, 1.35f, false),
         };
 
         // Add any missing default row; never touches an existing one, so a re-tuned LootMult survives.
@@ -192,6 +196,11 @@ namespace RunecraftHelper
         // cannot change. `runeChainLockedBit` keeps each monolith's own contribution so a sealed monolith
         // is never treated as a duplicate of itself.
         private ulong runeChainLockedMask;
+
+        // Where each monolith sits on the planned route (0 = detonated first), and the one the chain ends
+        // on -- the big remnant the reroll advice must never tell the player to roll away.
+        private readonly Dictionary<long, int> runeChainPosition = new();
+        private long runeChainLastOnRoute;
         private readonly Dictionary<long, ulong> runeChainLockedBit = new();
 
         private static readonly Dictionary<string, int> RuneIndexByName = BuildRuneIndex();
@@ -249,6 +258,46 @@ namespace RunecraftHelper
             }
         }
 
+        // The planner's view of a monolith's choices: every offered recipe, or only the locked one once the
+        // player has committed (a sealed monolith included). Null when nothing is offered (out of view).
+        private ExpRecipeOption[]? ExpRecipeOptionsOf(MonoView v)
+        {
+            var recs = new List<MonoRecipe>();
+            if (!string.IsNullOrEmpty(v.SelectedRecipeId))
+            {
+                var sel = v.Offered.Find(r => string.Equals(r.id, v.SelectedRecipeId, StringComparison.Ordinal))
+                          ?? this.monolithRecipes.Find(r => string.Equals(r.id, v.SelectedRecipeId, StringComparison.Ordinal));
+                if (sel != null) recs.Add(sel);
+            }
+            else
+            {
+                recs.AddRange(v.Offered);
+            }
+
+            if (recs.Count == 0) return null;
+            bool glow = this.Settings.RuneChainEnabled && v.GlowSockets.Count > 0 && RuneChainHighlightActive(v);
+            var list = new ExpRecipeOption[recs.Count];
+            for (int i = 0; i < recs.Count; i++)
+            {
+                var rec = recs[i];
+                double reward = 0.0;
+                if (rec.reward != null && !string.IsNullOrEmpty(rec.reward.name) &&
+                    this.priceCache.TryGetExaltedPrice(rec.reward.name, out var unit) && unit > 0)
+                    reward = unit * Math.Max(1, rec.rewardCount);
+                var prop = glow ? this.RuneChainPropagatedRune(v, rec) : string.Empty;
+                list[i] = new ExpRecipeOption
+                {
+                    Id = rec.id,
+                    Reward = reward,
+                    Runes = rec.runeIdx is { Count: > 0 } idx ? idx.ToArray() : null,
+                    Bugged = RuneChainBuggedRecipes.Contains(rec.id),
+                    PropRune = string.IsNullOrEmpty(prop) ? -1 : RuneChainIdOf(prop),
+                };
+            }
+
+            return list;
+        }
+
         // Would propagating `rune` here be a no-op because it is already in the chain?
         private bool RuneChainIsDuplicate(long monoId, string rune)
         {
@@ -301,8 +350,8 @@ namespace RunecraftHelper
                 ? 1.0
                 : this.RuneChainEffMult(rune, empowered || this.runeChainPowerUpstream.Contains(monoId));
 
-        // Packs a rune propagated by THIS recipe would still buff: the monolith's own waves (the chosen
-        // combination's length — 5 runeshapes give 5 waves, confirmed in game) plus the waves of every
+        // Packs a rune propagated by THIS recipe would still buff: the monolith's own waves (one fewer than
+        // the chosen combination's length -- see RuneChainWavesForSize) plus the waves of every
         // monolith still AHEAD of it in the detonation order.
         //
         // This used to be `size + chargesLeft`, and its comment called that an upper bound. Measured in the
@@ -318,7 +367,7 @@ namespace RunecraftHelper
         // would push every rune-bearing monolith up in the route weighting.
         private double RuneChainDownstreamPacks(int recipeSize, long monoId)
         {
-            int own = Math.Max(1, recipeSize);
+            int own = RuneChainWavesForSize(recipeSize);
             if (this.runeChainWavesAhead.TryGetValue(monoId, out var ahead)) return own + ahead;
 
             // No plan yet, or this monolith is not on it (out of the bubble / below the route gate): fall
@@ -343,6 +392,8 @@ namespace RunecraftHelper
             this.runeChainLockedBit.Clear();
             this.runeChainLockedMask = 0;
             this.runeChainWavesTotal = 0;
+            this.runeChainPosition.Clear();
+            this.runeChainLastOnRoute = 0;
 
             // Pass 0: what is already committed. Covers EVERY monolith, on the planned route or not --
             // a sealed monolith off the route still spends its rune.
@@ -387,6 +438,9 @@ namespace RunecraftHelper
             // so a fresh area converges over a few scans rather than instantly: position 1 is right at once,
             // position 2 on the next scan, and so on. Values only sharpen, and in practice it is
             // near-immediate -- a predicted duplicate only arises when two monoliths offer the same rune.
+            for (int i = 0; i < ordered.Count; i++) this.runeChainPosition[ordered[i].EntityId] = i;
+            if (ordered.Count > 0) this.runeChainLastOnRoute = ordered[ordered.Count - 1].EntityId;
+
             bool power = false;
             ulong active = 0;
             foreach (var v in ordered)
@@ -432,7 +486,13 @@ namespace RunecraftHelper
         // Falls back to the socket count until the monolith has been valued once (first scan in an area),
         // which is an upper bound rather than a guess.
         private static int RuneChainWavesOf(MonoView v) =>
-            v.ExpectedWaves > 0 ? v.ExpectedWaves : Math.Max(1, v.HoleCount);
+            v.ExpectedWaves > 0 ? v.ExpectedWaves : RuneChainWavesForSize(v.HoleCount);
+
+        // Monster waves a remnant spawns for a combination of `runes` runes: one fewer than the runes,
+        // because the FIRST wave already activates runes #1 and #2 together and every later wave adds
+        // the next one (8 sockets = 7 waves, 3 sockets = 2). Community remnant-farming guide, which the
+        // user confirmed (2026-12-17) over this file's earlier "5 runeshapes give 5 waves".
+        internal static int RuneChainWavesForSize(int runes) => Math.Max(1, runes - 1);
 
         // Ex-equivalent value of the rune `recipe` would drop into the gold socket. Negative for runes
         // whose LootMult is below 1 (Oath/Wisdom) — propagating them costs value, so the recommender
@@ -534,7 +594,19 @@ namespace RunecraftHelper
             if (!this.Settings.RuneChainEnabled || v.GlowSockets.Count == 0 || v.Offered.Count == 0) return;
             if (!RuneChainHighlightActive(v)) return;   // mode 0/3 render no frame ⇒ no chain value
 
-            double bestJoint = double.NegativeInfinity;
+            // The remnant's OWN waves, wave by wave (ExpRemnantChainValue): which runes sit in which slot, what
+            // it inherits at its place on the route and how many remnants precede it. This is what tells
+            // Uhtred's Sidereus (Time in slot 1) from Medved's Tending (no loot rune in slot 1) when both
+            // propagate the same rune. Used to RANK the recipes only: BestCombined keeps its reward + chain
+            // meaning, so the monolith's route weight is unchanged. Not when rushing -- then only the reward counts.
+            bool ownTerm = this.ExpEffectivePlaystyle() != ExpPlaystyle.Rush && this.Settings.RuneChainBaseMonsterEx > 0f;
+            double[]? upliftTable = ownTerm ? this.RuneChainUpliftTable() : null;
+            this.runeChainActiveMask.TryGetValue(v.EntityId, out var inheritedHere);
+            this.runeChainPosition.TryGetValue(v.EntityId, out var positionHere);
+            float rarity = Math.Max(0f, this.Settings.RuneChainRarityPerRemnantPct) / 100f;
+            string? planPick = this.ExpPlanRecipeFor(v);
+
+            double bestJoint = double.NegativeInfinity, bestRank = double.NegativeInfinity;
             foreach (var rec in v.Offered)
             {
                 var rune = this.RuneChainPropagatedRune(v, rec);
@@ -548,9 +620,26 @@ namespace RunecraftHelper
                     reward = unit * Math.Max(1, rec.rewardCount);
 
                 double joint = reward + chain;
-                if (joint > bestJoint)
+                double rank = joint;
+                if (upliftTable != null && rec.runeIdx is { Count: > 0 })
                 {
-                    bestJoint = joint;
+                    rank += this.Settings.RuneChainBaseMonsterEx * ExpRemnantChainValue(rec.runeIdx.ToArray(), rec.size,
+                        RuneChainBuggedRecipes.Contains(rec.id), inheritedHere, positionHere, upliftTable,
+                        Math.Max(1f, this.Settings.RuneChainPowerFactor), rarity,
+                        Math.Max(0, this.Settings.RuneChainBuggedComboSockets));
+                }
+
+                // The plan's pick wins outright: the route was built on it, so the panel must name the same one.
+                if (planPick != null)
+                {
+                    if (!string.Equals(rec.id, planPick, StringComparison.Ordinal)) rank = double.NegativeInfinity;
+                    else rank = double.PositiveInfinity;
+                }
+
+                bestJoint = Math.Max(bestJoint, joint);
+                if (rank > bestRank)
+                {
+                    bestRank = rank;
                     v.ChainBestEx = chain;
                     v.ChainBestRune = rune;
                     v.ChainBestRecipeId = rec.id;
@@ -561,21 +650,184 @@ namespace RunecraftHelper
 
             // Now that a recommendation exists, the expected wave count is its length.
             var chosen = v.Offered.Find(r => string.Equals(r.id, v.ChainBestRecipeId, StringComparison.Ordinal));
-            if (chosen != null && chosen.size > 0) v.ExpectedWaves = chosen.size;
+            if (chosen != null && chosen.size > 0) v.ExpectedWaves = RuneChainWavesForSize(chosen.size);
         }
 
-        // Waves to expect from `v` before any recommendation exists: the locked-in recipe's length on a
-        // sealed monolith, otherwise the socket count (it can roll up to that).
+        // The combination `v` is expected to run, as rune indices left to right: the locked-in recipe on a
+        // sealed monolith, else the one this plugin recommends. Null while neither is known.
+        private int[]? RuneChainExpectedRunes(MonoView v, out bool bugged)
+        {
+            bugged = false;
+            string id = !string.IsNullOrEmpty(v.SelectedRecipeId) ? v.SelectedRecipeId : v.ChainBestRecipeId;
+            if (string.IsNullOrEmpty(id)) return null;
+            bugged = RuneChainBuggedRecipes.Contains(id);
+            var rec = v.Offered.Find(r => string.Equals(r.id, id, StringComparison.Ordinal))
+                      ?? this.monolithRecipes.Find(r => string.Equals(r.id, id, StringComparison.Ordinal));
+            return rec?.runeIdx is { Count: > 0 } idx ? idx.ToArray() : null;
+        }
+
+        // Combinations the remnant-farming guide flags as bugged (a native Life eats monsters / a native
+        // Bond eats drops IN THESE) and values like a 4-socket remnant unless Power is inherited. An explicit
+        // list, not "any native Life/Bond": the same guide's best picks (Uhtred's Sidereus, Medved's Tending)
+        // carry a native Bond in slot 2 and are fine. Screenshots from the user, 2026-12-17.
+        private static readonly HashSet<string> RuneChainBuggedRecipes = new(StringComparer.Ordinal)
+        {
+            "7SlotBetrayalofAldur1",   // 阿德尔的背叛: Soul, Toxic, Bond, Death, Power, Wisdom, Gasp
+            "7SlotPassionofAldur1",    // 阿德尔的热情: Soul, Fire, Rage, Life, Power, Wisdom, Earth
+            "7SlotBreathofAldur1",     // 阿德尔的吐息: Soul, Cold, Cyclonic, Tidal, Power, Wisdom, Bond
+        };
+
+        // Rune indices the remnant-farming value keys on. A nested class so they are resolved on first use,
+        // after RuneIndexByName exists (static initialisers across partial files run in no defined order).
+        private static class ExpRuneIds
+        {
+            public static readonly int Power = RuneChainIdOf(RuneChainPowerName);
+        }
+
+        // ── Remnant-farming value of ONE remnant at a given point of the chain ───────────────────────────
+        // The community remnant-farming rules (user-confirmed 2026-12-17):
+        //   • waves = runes − 1; wave 1 fires the remnant's OWN runes #1 and #2, every later wave adds the next
+        //     one (wave w fires own runes 1..w+1);
+        //   • every INHERITED rune (propagated by an earlier remnant) is live from wave 1, and a rune never
+        //     stacks with itself;
+        //   • every remnant completed before this one adds `rarityPerRemnant` (50%) rarity to its monsters;
+        //   • a known-bugged combination (RuneChainBuggedRecipes) is valued as `buggedSockets` sockets
+        //     unless Power is already inherited.
+        // Returns the value in "plain packs" (multiply by the ex a pack drops): Σ over waves of
+        // (1 + uplift of the runes live in that wave), times the rarity factor. Power multiplies the uplift
+        // of every OTHER live rune by `powerFactor` in any wave where it is live itself.
+        // Pure and static: it runs on the planner thread and is what the order search calls per remnant.
+        internal static double ExpRemnantChainValue(int[]? own, int sockets, bool bugged, ulong inherited,
+            int completedBefore, double[] uplift, float powerFactor, float rarityPerRemnant, int buggedSockets)
+        {
+            int n = own is { Length: > 0 } ? own.Length : Math.Max(1, sockets);
+            bool powerInherited = ExpRuneIds.Power >= 0 && (inherited & (1UL << ExpRuneIds.Power)) != 0;
+            if (bugged && buggedSockets > 0 && !powerInherited) n = Math.Min(n, buggedSockets);
+
+            int waves = RuneChainWavesForSize(n);
+            double sum = 0.0;
+            for (int w = 1; w <= waves; w++)
+            {
+                ulong live = inherited;
+                if (own != null)
+                {
+                    int last = Math.Min(w, own.Length - 1);   // wave w fires own slots 0..w
+                    for (int i = 0; i <= last; i++)
+                    {
+                        int r = own[i];
+                        if (r >= 0 && r < 64) live |= 1UL << r;
+                    }
+                }
+
+                sum += 1.0 + ExpLiveUplift(live, uplift, powerFactor);
+            }
+
+            return (1.0 + (rarityPerRemnant * completedBefore)) * sum;
+        }
+
+        // Summed loot uplift of a set of live runes, with Power's empowerment of the others applied.
+        private static double ExpLiveUplift(ulong live, double[] uplift, float powerFactor)
+        {
+            bool power = ExpRuneIds.Power >= 0 && (live & (1UL << ExpRuneIds.Power)) != 0;
+            double total = 0.0;
+            for (int i = 0; i < 64 && live != 0; i++, live >>= 1)
+            {
+                if ((live & 1UL) == 0 || i >= uplift.Length) continue;
+                double u = uplift[i];
+                if (power && i != ExpRuneIds.Power && u > 0) u *= powerFactor;
+                total += u;
+            }
+
+            return total;
+        }
+
+        // The recipe the current plan runs on `v`, if the plan reached it and that recipe is still offered.
+        private string? ExpPlanRecipeFor(MonoView v)
+        {
+            if (!string.IsNullOrEmpty(v.SelectedRecipeId)) return null;
+            if (!this.expPlanRecipes.TryGetValue(v.EntityId, out var id)) return null;
+            return v.Offered.Exists(r => string.Equals(r.id, id, StringComparison.Ordinal)) ? id : null;
+        }
+
+        // Loot uplift (LootMult - 1) per rune index, from the rune settings table.
+        private double[] RuneChainUpliftTable()
+        {
+            var t = new double[64];
+            foreach (var e in this.Settings.RuneChainWeights)
+            {
+                int id = RuneChainIdOf(e.Rune);
+                if (id >= 0 && id < 64) t[id] = e.LootMult - 1.0;
+            }
+
+            return t;
+        }
+
+        // Reroll advice (the guide: "under 1 divine I roll for more sockets / better inheritable runes").
+        // Only an untouched monolith can be advised: sealed (already rerolled), committed or foreign ones
+        // cannot or need not be. Never advised:
+        //   • the remnant the plan ENDS on -- the big one everything is being stacked for;
+        //   • a monolith that can propagate one of RerollKeepRunes (Opulent, Power, Bond, ... by default)
+        //     that is not already in the chain -- the key runes are worth more than any reward.
+        // Advised when the recommended combination is a known-bugged one and Power is not inherited, or when
+        // its best reward is under RerollBelowDivine.
+        private void RuneChainRerollAdvice(MonoView v)
+        {
+            v.RerollAdvised = false;
+            v.RerollReason = string.Empty;
+            var s = this.Settings;
+            if (!s.RerollAdviceEnabled || v.IsForeign || v.IsRerolled || v.Offered.Count == 0) return;
+            if (!string.IsNullOrEmpty(v.SelectedRecipeId)) return;
+            if (this.runeChainLastOnRoute != 0 && this.runeChainLastOnRoute == v.EntityId) return;
+
+            bool powerHere = v.RunesEmpowered || this.runeChainPowerUpstream.Contains(v.EntityId);
+            if (!powerHere && RuneChainBuggedRecipes.Contains(v.ChainBestRecipeId))
+            {
+                v.RerollAdvised = true;
+                v.RerollReason = this.L("mono.reroll_bugged", "bugged combination");
+                return;
+            }
+
+            if (RuneChainHighlightActive(v) && v.GlowSockets.Count > 0)
+            {
+                var keep = s.RerollKeepRunes ?? string.Empty;
+                foreach (var rec in v.Offered)
+                {
+                    if (rec.runeIdx == null) continue;
+                    foreach (var g in v.GlowSockets)
+                    {
+                        if (g < 0 || g >= rec.runeIdx.Count) continue;
+                        var name = this.RuneNameByIndex(rec.runeIdx[g]);
+                        if (string.IsNullOrEmpty(name) || this.RuneChainIsDuplicate(v.EntityId, name)) continue;
+                        foreach (var k in keep.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                            if (string.Equals(k, name, StringComparison.OrdinalIgnoreCase)) return;
+                    }
+                }
+            }
+
+            if (s.RerollMaxSockets > 0 && v.HoleCount > s.RerollMaxSockets) return;
+
+            double rate = this.priceCache.DivineToExaltedRate;
+            if (rate <= 0 || s.RerollBelowDivine <= 0f) return;
+            double bar = s.RerollBelowDivine * rate;
+            if (v.Best < bar)
+            {
+                v.RerollAdvised = true;
+                v.RerollReason = this.LF("mono.reroll_cheap", "best reward under {0:0.#} div", s.RerollBelowDivine);
+            }
+        }
+
+        // Waves to expect from `v` before any recommendation exists: from the locked-in recipe's length on
+        // a sealed monolith, otherwise from the socket count (it can roll up to that).
         private int RuneChainExpectedWaves(MonoView v)
         {
             if (!string.IsNullOrEmpty(v.SelectedRecipeId))
             {
                 var sel = this.monolithRecipes.Find(
                     r => string.Equals(r.id, v.SelectedRecipeId, StringComparison.Ordinal));
-                if (sel != null && sel.size > 0) return sel.size;
+                if (sel != null && sel.size > 0) return RuneChainWavesForSize(sel.size);
             }
 
-            return Math.Max(1, v.HoleCount);
+            return RuneChainWavesForSize(v.HoleCount);
         }
 
         // ── settings UI ──────────────────────────────────────────────────────
@@ -619,6 +871,12 @@ namespace RunecraftHelper
             ImGui.TextDisabled(this.L("runechain.base_ex_hint",
                 "Expected drop value of ONE pack of Runic monsters. The chain value scales linearly with\n" +
                 "this, so it is the main calibration knob — measure it, don't trust the default."));
+
+            ImGui.SliderFloat(this.L("runechain.rarity_per_remnant", "Rarity per completed remnant"),
+                ref s.RuneChainRarityPerRemnantPct, 0f, 100f, "%.0f%%");
+
+            ImGui.SliderInt(this.L("runechain.bugged_sockets", "Bugged combinations count as sockets"),
+                ref s.RuneChainBuggedComboSockets, 0, 10);
 
             ImGui.Separator();
             ImGui.Spacing();

@@ -708,9 +708,28 @@ namespace RunecraftHelper
             public List<float> PropRadius = new();
             public List<int> TRuneId = new();
 
+            // Remnant-farming shape per target (parallel to TPos): the expected combination's runes left to
+            // right (null = unknown / not a monolith) and the physical socket count (0 = not a monolith).
+            public List<int[]?> TOwnRunes = new();
+            public List<ExpRecipeOption[]?> TOptions = new();
+            public List<long> TMonoKey = new();
+            public List<int> TSockets = new();
+            public List<bool> TBugged = new();
+
             // Rune chain opted into routing, and the ex/wave the player values monster loot at.
             public bool ChainOrder;
             public float ChainBaseEx;
+
+            // Snapshot of the rune table for the background thread: loot uplift (LootMult - 1) per rune
+            // index, Power's empowerment factor, the per-completed-remnant rarity bonus, and the socket cap
+            // for a known-bugged combination (0 = off). See ExpRemnantChainValue.
+            public double[] RuneUplift = new double[64];
+            public float PowerFactor = 1f;
+            public float RarityPerRemnant;
+            public int BuggedComboSockets;
+
+            // The playstyle in force (Auto already resolved). See ExpPlaystyle.
+            public ExpPlaystyle Style = ExpPlaystyle.SmallMap;
 
             // Per-target role (parallel to TPos): true = PRIMARY (monolith, ex-weighted, may drive a long pursuit
             // bridge), false = SECONDARY (reward marker — uniform coverage weight; never drives the route because we
@@ -753,6 +772,13 @@ namespace RunecraftHelper
         {
             public List<ExpRoutePoint> Route = new();
             public double Weight;
+
+            // The recipe the plan runs on each monolith it reaches (MonoView key -> recipe id), and the loot
+            // uplift its propagated runes add up to (sum of LootMult - 1) with how many remnants it reaches.
+            public Dictionary<long, string> PlanRecipes = new();
+            public double PlanRuneUplift;
+            public int PlanRemnants;
+            public ExpPlaystyle PlanStyle;
             public int Covered;
             public int Targets;
             public bool HaveStart;
@@ -783,11 +809,23 @@ namespace RunecraftHelper
         // ACCUMULATED across scans and survive leaving the awake bubble, so walking the map doesn't shrink
         // the set or trigger a re-plan. Cleared only on area change. This makes movement essentially free:
         // the route is recomputed only when a knob / the target data / the charge budget changes.
+        // One recipe a monolith can run, as the planner sees it: its reward, its runes left to right, whether
+        // it is a known-bugged combination, and the rune it would put on the gold socket (-1 = none).
+        private sealed class ExpRecipeOption
+        {
+            public string Id = string.Empty;
+            public double Reward;
+            public int[]? Runes;
+            public bool Bugged;
+            public int PropRune = -1;
+        }
+
         private readonly struct ExpCachedTarget
         {
             public ExpCachedTarget(Vector2 pos, StdTuple3D<float> world, ExpKind kind, string info, double value,
                                    float groundZ = 0f, int waves = 0, double uplift = 0.0, int runeId = -1,
-                                   double reward = 0.0, int sockets = 0)
+                                   double reward = 0.0, int sockets = 0, int[]? ownRunes = null,
+                                   bool bugged = false, string recipeSig = "")
             {
                 this.Pos = pos;
                 this.World = world;
@@ -800,11 +838,19 @@ namespace RunecraftHelper
                 this.RuneId = runeId;
                 this.Reward = reward;
                 this.Sockets = sockets;
+                this.OwnRunes = ownRunes;
+                this.Bugged = bugged;
+                this.RecipeSig = recipeSig;
             }
 
             public Vector2 Pos { get; }
             public StdTuple3D<float> World { get; }
             public ExpKind Kind { get; }
+
+            // A monolith's recipe options (just the locked one once a recipe is chosen) and its MonoView key,
+            // so the plan's recipe choice can be handed back to the panel. Null / 0 on every other kind.
+            public ExpRecipeOption[]? Options { get; init; }
+            public long MonoKey { get; init; }
             public string Info { get; }
             public double Value { get; }
 
@@ -830,6 +876,17 @@ namespace RunecraftHelper
             public int Sockets { get; }
 
             public int RuneId { get; }
+
+            // The combination a MONOLITH is expected to run (locked recipe, else our recommendation), as
+            // rune indices left to right; null when unknown or not a monolith. The remnant-farming order
+            // score needs WHICH runes sit in which slot: wave 1 fires slots 1-2, each later wave one more.
+            public int[]? OwnRunes { get; }
+
+            // That combination is one the remnant-farming guide flags as bugged (RuneChainBuggedRecipes).
+            public bool Bugged { get; }
+
+            // What the game offers / has locked on this monolith (ExpMonolithRecipeSignature).
+            public string RecipeSig { get; }
         }
 
         private readonly Dictionary<long, ExpCachedTarget> expTargetCache = new();
@@ -891,6 +948,8 @@ namespace RunecraftHelper
                 this.expSpinePts.Clear();
                 this.expSpineZs.Clear();
                 this.expSpineAnchorIdx.Clear();
+                this.expPlanRecipes = new();
+                this.expPlanRemnants = 0;
                 this.expRouteFingerprint = string.Empty;
                 this.expPlacedMax = 0;
                 this.expHudTotal = 0;
@@ -912,7 +971,7 @@ namespace RunecraftHelper
             var monoByAddr = new Dictionary<long, double>();
             var monoRewardByAddr = new Dictionary<long, double>();
             var monoSocketsByAddr = new Dictionary<long, int>();
-            var monoChainByAddr = new Dictionary<long, (int Waves, double Uplift, int RuneId)>();
+            var monoChainByAddr = new Dictionary<long, (int Waves, double Uplift, int RuneId, int[]? Own, bool Bugged, string Sig, ExpRecipeOption[]? Opts)>();
             var foreignMonos = new HashSet<long>();
             foreach (var mv in this.monolithViews)
             {
@@ -930,7 +989,13 @@ namespace RunecraftHelper
                 // Chain SHAPE (waves + best propagatable uplift), kept separate from the ex value because the
                 // spine order is decided from it before any order exists. See RuneChainRouteUplift.
                 this.RuneChainRouteUplift(mv, out var mvRuneId, out var mvUplift);
-                monoChainByAddr[mv.EntityId] = (RuneChainWavesOf(mv), mvUplift, mvRuneId);
+                var mvOwn = this.RuneChainExpectedRunes(mv, out var mvBugged);
+                // Facts only (what the game offers / has locked), never our recommendation: the signature drives
+                // the reroll auto-re-plan, and a recommendation that moves with the plan would re-plan forever.
+                string mvSig = string.Join(".", mv.Offered.ConvertAll(r => r.id)) + "|" + mv.SelectedRecipeId + "|" +
+                               string.Join(".", mv.GlowSockets) + "|" + (mv.IsRerolled ? 1 : 0);
+                monoChainByAddr[mv.EntityId] = (RuneChainWavesOf(mv), mvUplift, mvRuneId, mvOwn, mvBugged, mvSig,
+                                                this.ExpRecipeOptionsOf(mv));
             }
 
             // Pass 1: collect non-charge items + the detonator; charges go to a separate list (chained by Id).
@@ -1044,12 +1109,16 @@ namespace RunecraftHelper
                         keep = oldMono.Value;
                         keepReward = oldMono.Reward;
                         if (keepSockets <= 0) keepSockets = oldMono.Sockets;
-                        if (chain.Waves <= 0) chain = (oldMono.Waves, oldMono.Uplift, oldMono.RuneId);
+                        if (chain.Waves <= 0) chain = (oldMono.Waves, oldMono.Uplift, oldMono.RuneId, oldMono.OwnRunes, oldMono.Bugged, oldMono.RecipeSig, oldMono.Options);
                     }
 
                     this.expTargetCache[(long)e.Id] = new ExpCachedTarget(
                         pos, world, ExpKind.Monolith, "monolith", keep, 0f, chain.Waves, chain.Uplift, chain.RuneId,
-                        keepReward, keepSockets);
+                        keepReward, keepSockets, chain.Own, chain.Bugged, chain.Sig ?? string.Empty)
+                    {
+                        Options = chain.Opts,
+                        MonoKey = e.Address.ToInt64(),
+                    };
                     continue;
                 }
 
@@ -1057,6 +1126,9 @@ namespace RunecraftHelper
                     path.StartsWith("Metadata/Chests/LeaguesExpedition", StringComparison.OrdinalIgnoreCase))
                 {
                     others.Add((ExpKind.Chest, pos, world, ChestInfo(path), 0));
+                    // Cached like every other target so the Rush style can route to chests that have left
+                    // the awake bubble. Weighted 0 by every other style (ExpFillRouteTargets).
+                    this.expTargetCache[(long)e.Id] = new ExpCachedTarget(pos, world, ExpKind.Chest, ChestInfo(path), 0);
                     continue;
                 }
 
@@ -2067,13 +2139,14 @@ namespace RunecraftHelper
 
             // Aggregate over the persistent cache (NOT the awake snapshot) so the fingerprint is stable as
             // the player walks; it changes only when new targets are discovered or a monolith value resolves.
-            int monoN = 0;
+            int monoN = 0, chestN = 0;
             double monoSum = 0;
             var markerCounts = new SortedDictionary<string, int>(StringComparer.Ordinal);
             var relicSet = new List<string>();
             foreach (var t in this.expTargetCache.Values)
             {
                 if (t.Kind == ExpKind.Monolith) { monoN++; monoSum += t.Value; }
+                else if (t.Kind == ExpKind.Chest) chestN++;
                 else if (t.Kind == ExpKind.Marker && !string.IsNullOrEmpty(t.Info))
                 {
                     markerCounts.TryGetValue(t.Info, out var cnt);
@@ -2123,11 +2196,45 @@ namespace RunecraftHelper
                    $"{s.ExpMonolithMinSockets}|{this.expProps.Count},{propR:F0}|" +
                    $"{wb}|{mb}|{monoN}|{monoSum:F0}|{anchor.X:F0},{anchor.Y:F0}|" +
                    $"{this.ExpEffectiveTotal()}|{this.expCtrlResolved}|{this.expHasDetonator}|" +
-                   $"{s.ExpMinMarkersPerSpareCharge}|{bb}|{rb}|{rc}";
+                   $"{s.ExpMinMarkersPerSpareCharge}|{bb}|{rb}|{rc}|" +
+                   $"{this.ExpEffectivePlaystyle()},{chestN},{s.ExpRushChestEx:F0},{s.ExpRushLogbookChestEx:F0}," +
+                   $"{s.RuneChainRarityPerRemnantPct:F0},{s.RuneChainBuggedComboSockets},{s.ExpCoverMarginPct}|" +
+                   this.ExpMonolithRecipeSignature();
         }
+
+        // What the game offers / has locked on each monolith (offered recipes, locked recipe, gold sockets,
+        // sealed flag). A reroll changes this even when the price barely moves, and that alone must re-plan:
+        // the order, the region and the remnant the chain ends on all hang on the runes. Built from facts
+        // only, so a re-plan can never change it by itself (no re-plan loop).
+        private string ExpMonolithRecipeSignature()
+        {
+            var parts = new List<string>();
+            foreach (var kv in this.expTargetCache)
+            {
+                var t = kv.Value;
+                if (t.Kind != ExpKind.Monolith) continue;
+                if (!string.IsNullOrEmpty(t.RecipeSig)) parts.Add($"{kv.Key}:{t.RecipeSig}");
+            }
+
+            parts.Sort(StringComparer.Ordinal);
+            return string.Join(",", parts);
+        }
+
+        // The recipe signature the current plan was computed against (see ExpAutoReplanOnReroll).
+        private string expPlannedRecipeSig = string.Empty;
 
         // Total charges to plan for: controller count if resolved → else the HUD-counter total (remaining +
         // placed) → else the manual fallback. (The controller pointer can read null when its UI path drifts.)
+        // Auto resolves by map type: a Grand dig is a remnant-farming run, a map expedition a small one.
+        private ExpPlaystyle ExpEffectivePlaystyle()
+        {
+            var st = this.Settings.ExpPlaystyle;
+            if (st != ExpPlaystyle.Auto) return st;
+            return ExpIsGrand(this.expHasDetonator ? this.ExpEffectiveTotal() : 0)
+                ? ExpPlaystyle.RelicFarm
+                : ExpPlaystyle.SmallMap;
+        }
+
         private int ExpEffectiveTotal() =>
             this.expCtrlResolved ? this.expTotalCharges :
             this.expHudResolved ? this.expHudTotal :
@@ -2145,6 +2252,7 @@ namespace RunecraftHelper
             var s = this.Settings;
             float effDist = this.ExpBasePlacementDistance() * (1f + (s.ExpPlacementDistancePct / 100f));
             float effRadius = this.ExpBaseBlastRadius() * (1f + (s.ExpBlastRadiusPct / 100f));
+            var style = this.ExpEffectivePlaystyle();
             var inp = new ExpRouteInputs
             {
                 WalkData = this.expWalkData,
@@ -2155,20 +2263,29 @@ namespace RunecraftHelper
                 DetonatorWorld = this.expDetonatorWorld,
                 Budget = this.expHasDetonator ? this.ExpEffectiveTotal() : 0,
                 EffDist = effDist,
-                EffRadius = effRadius,
+                EffRadius = effRadius * (1f - (Math.Clamp(s.ExpCoverMarginPct, 0, 60) / 100f)),
                 StepDist = Math.Max(1f, effDist - ExpStepMarginGrid),
-                // Normal maps drive the route off monoliths and only spend SPARE charges on dense marker clusters;
-                // Grand stays on the old "every weighted target is a route driver" behaviour (frozen).
-                MarkerCoverageMode = !ExpIsGrand(this.expHasDetonator ? this.ExpEffectiveTotal() : 0),
-                // Normal Expedition: always treat as 1 (any covered marker earns the spare charge) — the
-                // density knob is a Grand-only control and hidden in the UI on normal maps. Grand uses the slider.
-                MinMarkers = ExpIsGrand(this.expHasDetonator ? this.ExpEffectiveTotal() : 0)
-                    ? Math.Max(1, s.ExpMinMarkersPerSpareCharge)
-                    : 1,
-                ChainOrder = s.RuneChainEnabled && s.RuneChainAffectsRoute,
+                // Small-map style drives the route off monoliths and only spends SPARE charges on marker
+                // clusters valued by flag height; the Grand styles value markers by their reward icon.
+                MarkerCoverageMode = style == ExpPlaystyle.SmallMap,
+                // Small map: always treat as 1 (any covered marker earns the spare charge) — the density knob
+                // is a Grand control. The Grand styles use the slider.
+                MinMarkers = style == ExpPlaystyle.SmallMap ? 1 : Math.Max(1, s.ExpMinMarkersPerSpareCharge),
+                // Rush ("跑刀") takes what pays now, so the order is never re-scored for the rune chain.
+                ChainOrder = s.RuneChainEnabled && s.RuneChainAffectsRoute && style != ExpPlaystyle.Rush,
+                Style = style,
                 ChainBaseEx = s.RuneChainBaseMonsterEx,
+                PowerFactor = Math.Max(1f, s.RuneChainPowerFactor),
+                RarityPerRemnant = Math.Max(0f, s.RuneChainRarityPerRemnantPct) / 100f,
+                BuggedComboSockets = Math.Max(0, s.RuneChainBuggedComboSockets),
                 Log = s.ExpLogPlanner ? new List<string>() : null,
             };
+
+            foreach (var e in s.RuneChainWeights)
+            {
+                int rid = RuneChainIdOf(e.Rune);
+                if (rid >= 0 && rid < inp.RuneUplift.Length) inp.RuneUplift[rid] = e.LootMult - 1.0;
+            }
 
             // Copied, not referenced: the planner runs on a background Task and the scan keeps rewriting
             // this.expProps every frame.
@@ -2263,7 +2380,27 @@ namespace RunecraftHelper
             {
                 double w = 0;
                 bool primary = false;
-                if (t.Kind == ExpKind.Monolith)
+                if (t.Kind == ExpKind.Monolith && inp.Style == ExpPlaystyle.Rush)
+                {
+                    // Rush: a monolith is worth its recipe reward and nothing else -- no rune chain, no
+                    // waves. Over the price bar it is a detour target; under it, a pickup only.
+                    if (t.Reward > 0)
+                    {
+                        w = t.Reward;
+                        primary = t.Reward >= s.ExpMonolithMinEx;
+                        if (primary) anyWorthTheWalk = true;
+                    }
+                }
+                else if (t.Kind == ExpKind.Chest)
+                {
+                    // Chests are only a target when rushing: the ex the player sets per chest kind.
+                    if (inp.Style == ExpPlaystyle.Rush)
+                    {
+                        w = t.Info == "logbook chest" ? s.ExpRushLogbookChestEx : s.ExpRushChestEx;
+                        primary = w > 0;
+                    }
+                }
+                else if (t.Kind == ExpKind.Monolith)
                 {
                     // "Monolith min (ex)" used to be an ADMISSION filter: a monolith under it was struck from
                     // the target set entirely, taking its runes with it. That threw away the thing the player
@@ -2343,6 +2480,11 @@ namespace RunecraftHelper
                 inp.TWaves.Add(t.Waves);
                 inp.TUplift.Add(t.Uplift);
                 inp.TRuneId.Add(t.RuneId);
+                inp.TOwnRunes.Add(t.Kind == ExpKind.Monolith ? t.OwnRunes : null);
+                inp.TOptions.Add(t.Kind == ExpKind.Monolith ? t.Options : null);
+                inp.TMonoKey.Add(t.Kind == ExpKind.Monolith ? t.MonoKey : 0L);
+                inp.TSockets.Add(t.Kind == ExpKind.Monolith ? Math.Max(1, t.Sockets) : 0);
+                inp.TBugged.Add(t.Kind == ExpKind.Monolith && t.Bugged);
                 inp.TReward.Add(t.Kind == ExpKind.Monolith ? t.Reward : w);
             }
 
@@ -2360,7 +2502,7 @@ namespace RunecraftHelper
             // monolith, and that must not be read as "this map has something worth walking to, no need to
             // collect runes" -- it would leave the chain ending on a big monolith with nothing propagated
             // into it.
-            if (!anyWorthTheWalk && monoIdx.Count > 0)
+            if (!anyWorthTheWalk && monoIdx.Count > 0 && inp.Style != ExpPlaystyle.Rush)
             {
                 // Promote the ones that actually CARRY a rune, not every monolith on the map. Walking the whole
                 // field costs charges, and charges are what the chain reorder needs to work with: in the sim's
@@ -2450,6 +2592,7 @@ namespace RunecraftHelper
         private void LaunchRouteCompute(string fingerprint)
         {
             if (this.expComputing) return;
+            this.expPlannedRecipeSig = this.ExpMonolithRecipeSignature();
             var inp = this.BuildRouteInputs();
             this.expComputing = true;
             Task.Run(() =>
@@ -2489,6 +2632,10 @@ namespace RunecraftHelper
             this.expRouteWeight = res.Weight;
             this.expRouteCovered = res.Covered;
             this.expRouteTargets = res.Targets;
+            this.expPlanRecipes = res.PlanRecipes;
+            this.expPlanRuneUplift = res.PlanRuneUplift;
+            this.expPlanRemnants = res.PlanRemnants;
+            this.expPlanStyle = res.PlanStyle;
             this.expRouteFingerprint = fp;
             this.expLastComputeMs = res.ComputeMs;
             this.expLastAStarMs = res.AStarMs;
@@ -2512,6 +2659,51 @@ namespace RunecraftHelper
 
         private string expLogPath = string.Empty;
         private int expLogLines;
+
+        // The plan's recipe per monolith (MonoView key -> recipe id); see ExpRouteResult.PlanRecipes.
+        private Dictionary<long, string> expPlanRecipes = new();
+        private double expPlanRuneUplift;
+        private int expPlanRemnants;
+        private ExpPlaystyle expPlanStyle;
+
+        // Below this much propagated loot uplift (sum of LootMult - 1 over the plan's runes; one Opulent or
+        // Power alone is 0.35) a relic-farming plan has no rune worth farming, and rushing is suggested.
+        private const double ExpRushSuggestUplift = 0.30;
+
+        // The recipe the plan runs on each monolith of the final order, for the panel and the recommendation,
+        // plus the rune uplift that plan propagates (for the "consider rushing" suggestion).
+        private static void ExpRecordPlanRecipes(ExpRouteInputs inp, List<int> anchors, List<int> ord,
+                                                 float[] ddet, float[,] dmat, ExpRouteResult res)
+        {
+            res.PlanStyle = inp.Style;
+            if (ord.Count == 0) return;
+            var picks = new int[ord.Count];
+            var sc = ExpOrderScore(inp, anchors, ord, ddet, dmat, picks);
+            ulong mask = 0UL;
+            for (int i = 0; i < sc.Reached; i++)
+            {
+                int t = anchors[ord[i]];
+                if (inp.TSockets[t] <= 0) continue;
+                res.PlanRemnants++;
+                int rid = inp.TRuneId[t];
+                if (picks[i] >= 0 && inp.TOptions[t] is { } o)
+                {
+                    if (inp.TMonoKey[t] != 0) res.PlanRecipes[inp.TMonoKey[t]] = o[picks[i]].Id;
+                    rid = o[picks[i]].PropRune;
+                }
+
+                if (rid >= 0 && rid < 64) mask |= 1UL << rid;
+            }
+
+            for (int r = 0; r < 64; r++)
+                if ((mask & (1UL << r)) != 0) res.PlanRuneUplift += Math.Max(0.0, inp.RuneUplift[r]);
+
+            ExpLog(inp, $"--- PLAN RECIPES === {res.PlanRecipes.Count} chosen over {res.PlanRemnants} remnant(s) · " +
+                        $"propagated runes +{res.PlanRuneUplift * 100:F0}% loot" +
+                        (inp.Style == ExpPlaystyle.RelicFarm && res.PlanRemnants > 0 && res.PlanRuneUplift < ExpRushSuggestUplift
+                            ? $" ⇒ under {ExpRushSuggestUplift * 100:F0}%: suggest Rush"
+                            : string.Empty));
+        }
 
         // Charge-budget threshold that separates a Grand / Logbook Expedition (base 20 charges) from a normal-map
         // Expedition (base 5). A normal map can drift up a little with +explosives mods, so the split sits at a
@@ -3151,14 +3343,14 @@ namespace RunecraftHelper
             // Phase A2: order the anchors into the spine (NN + 2-opt over walkable distances, from the detonator).
             var ordered = ExpTourOrder(inp, anchorPos, out var geoOrderIdx, out var ddetA, out var dmatA);
 
-            // Phase A2b: re-score that order by what the rune chain actually propagates along it (free -- reuses
-            // the tour's distance matrix). Runs BEFORE the sentinel pin so the pin still owns position 1.
-            var chainOrderIdx = ExpChainReorder(inp, anchors, geoOrderIdx, ddetA, dmatA);
-            if (chainOrderIdx != null)
-            {
-                ordered.Clear();
-                foreach (var gi in chainOrderIdx) ordered.Add(anchorPos[gi]);
-            }
+            // Phase A2b: which REGION(S) to commit to, each priced with its own best order -- re-scored by what
+            // the rune chain propagates along it (free: reuses the tour's distance matrix). A map split into
+            // far-apart areas is a choice, not a tour. Runs BEFORE the sentinel pin so the pin still owns
+            // position 1. See ExpChooseRegion.
+            var chosenIdx = ExpChooseRegion(inp, anchors, geoOrderIdx, ddetA, dmatA);
+            ordered.Clear();
+            foreach (var gi in chosenIdx) ordered.Add(anchorPos[gi]);
+            ExpRecordPlanRecipes(inp, anchors, chosenIdx, ddetA, dmatA, res);
 
             // Pin the Kalguur Sentinel buff FIRST (a monolith-level anchor, forced to the head of the tour): detonating
             // it as early as possible maximises the mob-buffing drone's uptime ⇒ more empowered Logbook drops. The rest
@@ -3220,6 +3412,36 @@ namespace RunecraftHelper
             // compacts the chain forward so the next charge starts further along and may grab the next anchor by radius.
             var captured = new bool[n];
             var route = ExpPlaceAlongSpine(inp, spinePts, spineZs, spineAnchorIdx, ordered, r2, captured, out double weight);
+
+            // Bridges at the TAIL of the chain were laid toward an anchor the budget then ran out before
+            // reaching (live map 2026-12-17: the 15th charge walked toward a monolith 3 hops away and
+            // collected nothing). They lead nowhere, so hand them back to the spare optimiser below, which
+            // spends them on whatever is actually worth a charge near the chain.
+            // Only when a covering charge stays behind: the spare optimiser branches off existing charges, so
+            // an all-bridge chain trimmed to nothing would leave it nowhere to start.
+            int trimmed = 0;
+            bool anyCover = route.Exists(rp => !rp.Dbg.StartsWith("bridge", StringComparison.Ordinal));
+            while (anyCover && route.Count > 0 && route[route.Count - 1].Dbg.StartsWith("bridge", StringComparison.Ordinal))
+            {
+                route.RemoveAt(route.Count - 1);
+                trimmed++;
+            }
+
+            if (trimmed > 0)
+            {
+                Array.Clear(captured);
+                weight = 0;
+                foreach (var rp in route)
+                {
+                    weight += rp.Marginal;
+                    var fired = ExpTriggeredProps(inp, rp.Grid, r2);
+                    for (int u = 0; u < n; u++)
+                        if (!captured[u] && (ExpDistSq(rp.Grid, inp.TPos[u]) <= r2 || ExpPropCovers(inp, fired, inp.TPos[u])))
+                            captured[u] = true;
+                }
+
+                ExpLog(inp, $"--- TRIM === {trimmed} trailing bridge charge(s) reached no anchor -- returned to the spare optimiser");
+            }
 
             int coveredAnchors = 0;
             foreach (var i in anchors) if (captured[i]) coveredAnchors++;
@@ -3397,9 +3619,12 @@ namespace RunecraftHelper
         // order gave up 27% of the map.
         //
         // So re-score orders by what the run is actually worth:
-        //     J(order) = baseEx * SUM_j waves_j * (SUM_{i<=j} uplift_i)  -  chargeCost * ceil(walk / effDist)
-        // Recipe rewards are deliberately absent: every candidate order visits every anchor, so they contribute
-        // the same constant to all of them and only the propagation term and the walking differ.
+        //     J(order) = baseEx * SUM_j ExpRemnantChainValue(j | runes inherited, remnants completed before j)
+        //                + rewards of the anchors reached  -  chargeCost * charges
+        // The per-remnant value follows the remnant-farming rules (waves = runes - 1, own slots firing wave
+        // by wave, inherited runes live from wave 1, +50% rarity per remnant completed earlier, native
+        // combinations capped), so the search naturally front-loads Opulent/Power and the many
+        // small remnants, and ends on the big remnant with its good runes in the first slots.
         //
         // Search: hill-climb (2-opt segment reversal + single-anchor relocation) from two starts -- the geometric
         // tour and its reverse, the reverse being the move that usually matters (the strong rune is typically the
@@ -3410,10 +3635,11 @@ namespace RunecraftHelper
         {
             if (!inp.ChainOrder || inp.ChainBaseEx <= 0f || geo.Count < 2) return null;
 
-            // Nothing to gain unless at least one anchor can actually propagate something.
-            bool anyUplift = false;
-            foreach (var g in geo) if (inp.TUplift[anchors[g]] > 0.0) { anyUplift = true; break; }
-            if (!anyUplift) return null;
+            // Order matters once two remnants are on the tour: even with no rune to propagate, each one
+            // completed raises the rarity of every remnant after it (ExpRemnantChainValue).
+            int remnantAnchors = 0;
+            foreach (var g in geo) if (inp.TSockets[anchors[g]] > 0) remnantAnchors++;
+            if (remnantAnchors < 2) return null;
 
             float effDist = Math.Max(1f, inp.EffDist);
 
@@ -3435,38 +3661,11 @@ namespace RunecraftHelper
             // Truncating keeps orders comparable AND models the placer, so front-loading a strong rune wins
             // when the tail cannot be afforded. Recipe rewards have to be counted here for the same reason:
             // they only cancel as a constant while every order reaches every anchor.
-            (double Value, int Charges, int Reached) Score(List<int> ord)
-            {
-                double cum = 0.0, sum = 0.0, rewards = 0.0;
-                ulong seen = 0UL;
-                float walked = 0f;
-                int charges = 0, reached = 0;
-                for (int i = 0; i < ord.Count; i++)
-                {
-                    walked += i == 0 ? ddet[ord[0]] : dmat[ord[i - 1], ord[i]];
-                    int need = Math.Max(1, (int)Math.Ceiling(walked / effDist));
-                    if (need > inp.Budget) break;
-
-                    charges = need;
-                    reached = i + 1;
-
-                    int t = anchors[ord[i]];
-                    double up = inp.TUplift[t];
-                    int rid = inp.TRuneId[t];
-                    if (up > 0.0 && rid >= 0 && rid < 64)
-                    {
-                        ulong bit = 1UL << rid;
-                        if ((seen & bit) != 0) up = 0.0;   // duplicates do not stack
-                        else seen |= bit;
-                    }
-
-                    cum += up;
-                    sum += inp.TWaves[t] * cum;
-                    rewards += inp.TReward[t];
-                }
-
-                return ((inp.ChainBaseEx * sum) + rewards, charges, reached);
-            }
+            // Remnant-farming score (ExpRemnantChainValue): every remnant is priced wave by wave from the
+            // runes inherited so far plus its own slots, at the rarity of the remnants already completed;
+            // what it propagates (its gold-socket rune) is then inherited by everything after it.
+            (double Value, int Charges, int Reached) Score(List<int> ord) =>
+                ExpOrderScore(inp, anchors, ord, ddet, dmat);
 
             double J(List<int> ord)
             {
@@ -3538,7 +3737,10 @@ namespace RunecraftHelper
                         $"{bestSc.Charges} chg reaching {bestSc.Reached}/{geo.Count} ⇒ J={bestJ:F0}" +
                         (bestFull != geoFull ? $"  (full tours {geoFull} vs {bestFull} chg)" : string.Empty));
 
-            if (!(bestJ > geoJ + 1e-6))
+            bool keepGeo = !(bestJ > geoJ + 1e-6);
+            if (inp.Log != null) ExpLogRemnantOrder(inp, anchors, keepGeo ? geo : bestOrd, ddet, dmat, effDist);
+
+            if (keepGeo)
             {
                 ExpLog(inp, "  keeping the geometric order (no order propagates more than it costs)");
                 return null;
@@ -3550,6 +3752,390 @@ namespace RunecraftHelper
                             ? $", reaching {bestSc.Reached} anchors instead of {geoSc.Reached}"
                             : string.Empty));
             return bestOrd;
+        }
+
+        // What a spine order is worth if charges are laid along it until the budget runs out: anchors past
+        // that point are never reached and count for nothing. Remnant-farming value (ExpRemnantChainValue,
+        // when the chain is routed) plus the rewards of the anchors reached; returns the charges the reached
+        // part costs. Shared by the order search and the region choice so both price plans identically.
+        //
+        // The RECIPE each monolith runs is decided here too, for this order: the order and the recipes are
+        // one decision (a monolith's Opulent recipe is only worth its poor reward if remnants come after it).
+        // Inside the order search a greedy pick is used -- per monolith, the option with the best
+        //   reward + its own waves (what it inherits here) + its propagated rune × the waves still to come;
+        // with `picks` given (the final order), that greedy start is refined by coordinate ascent on the
+        // exact value, and picks[i] receives the option index for ord[i] (-1 where there is no choice).
+        private static (double Value, int Charges, int Reached) ExpOrderScore(ExpRouteInputs inp, List<int> anchors,
+            List<int> ord, float[] ddet, float[,] dmat, int[]? picks = null)
+        {
+            float effDist = Math.Max(1f, inp.EffDist);
+            bool chain = inp.ChainOrder && inp.ChainBaseEx > 0f;
+            float walked = 0f;
+            int charges = 0, reached = 0;
+            for (int i = 0; i < ord.Count; i++)
+            {
+                walked += i == 0 ? ddet[ord[0]] : dmat[ord[i - 1], ord[i]];
+                int need = Math.Max(1, (int)Math.Ceiling(walked / effDist));
+                if (need > inp.Budget) break;
+
+                charges = need;
+                reached = i + 1;
+            }
+
+            var pick = new int[reached];
+            ExpRecipeOption[]? Opts(int i) => inp.TOptions[anchors[ord[i]]] is { Length: > 0 } o ? o : null;
+
+            double Reward(int i, int p)
+            {
+                var o = Opts(i);
+                return o != null ? o[p].Reward : inp.TReward[anchors[ord[i]]];
+            }
+
+            int Prop(int i, int p)
+            {
+                var o = Opts(i);
+                return o != null ? o[p].PropRune : inp.TRuneId[anchors[ord[i]]];
+            }
+
+            double Own(int i, int p, ulong inherited, int completed)
+            {
+                int t = anchors[ord[i]];
+                var o = Opts(i);
+                return o != null
+                    ? ExpRemnantChainValue(o[p].Runes, inp.TSockets[t], o[p].Bugged, inherited, completed,
+                        inp.RuneUplift, inp.PowerFactor, inp.RarityPerRemnant, inp.BuggedComboSockets)
+                    : ExpRemnantChainValue(inp.TOwnRunes[t], inp.TSockets[t], inp.TBugged[t], inherited, completed,
+                        inp.RuneUplift, inp.PowerFactor, inp.RarityPerRemnant, inp.BuggedComboSockets);
+            }
+
+            bool IsRemnant(int i) => chain && inp.TSockets[anchors[ord[i]]] > 0;
+
+            double Eval(int[] p)
+            {
+                double sum = 0.0, rewards = 0.0;
+                ulong inherited = 0UL;
+                int completed = 0;
+                for (int i = 0; i < reached; i++)
+                {
+                    if (IsRemnant(i))
+                    {
+                        sum += Own(i, p[i], inherited, completed);
+                        completed++;
+                        int rid = Prop(i, p[i]);
+                        if (rid >= 0 && rid < 64) inherited |= 1UL << rid;   // a rune never stacks with itself
+                    }
+
+                    rewards += Reward(i, p[i]);
+                }
+
+                return (inp.ChainBaseEx * sum) + rewards;
+            }
+
+            // Waves still to come after position i (each at the rarity it will run at): what a rune
+            // propagated at i would ride on. Upper bound per remnant (its longest option).
+            var after = new double[reached + 1];
+            if (chain)
+            {
+                int ordinal = 0;
+                var w = new double[reached];
+                for (int i = 0; i < reached; i++)
+                {
+                    if (!IsRemnant(i)) continue;
+                    int t = anchors[ord[i]];
+                    int size = Math.Max(1, inp.TSockets[t]);
+                    if (Opts(i) is { } o) { size = 1; foreach (var x in o) size = Math.Max(size, x.Runes?.Length ?? inp.TSockets[t]); }
+                    w[i] = (1.0 + (inp.RarityPerRemnant * ordinal)) * RuneChainWavesForSize(size);
+                    ordinal++;
+                }
+
+                for (int i = reached - 1; i >= 0; i--) after[i] = after[i + 1] + w[i];
+            }
+
+            // Greedy start.
+            {
+                ulong inherited = 0UL;
+                int completed = 0;
+                for (int i = 0; i < reached; i++)
+                {
+                    var o = Opts(i);
+                    int best = 0;
+                    if (o != null && o.Length > 1)
+                    {
+                        double bestV = double.NegativeInfinity;
+                        for (int p = 0; p < o.Length; p++)
+                        {
+                            double v = o[p].Reward;
+                            if (IsRemnant(i))
+                            {
+                                v += inp.ChainBaseEx * Own(i, p, inherited, completed);
+                                int rid = o[p].PropRune;
+                                if (rid >= 0 && rid < 64 && (inherited & (1UL << rid)) == 0)
+                                    v += inp.ChainBaseEx * inp.RuneUplift[rid] * after[i + 1];
+                            }
+
+                            if (v > bestV) { bestV = v; best = p; }
+                        }
+                    }
+
+                    pick[i] = best;
+                    if (IsRemnant(i))
+                    {
+                        completed++;
+                        int rid = Prop(i, best);
+                        if (rid >= 0 && rid < 64) inherited |= 1UL << rid;
+                    }
+                }
+            }
+
+            double value = Eval(pick);
+
+            if (picks != null)
+            {
+                // Exact refinement: change one monolith's recipe at a time while that raises the total.
+                for (int pass = 0; pass < 6; pass++)
+                {
+                    bool improved = false;
+                    for (int i = 0; i < reached; i++)
+                    {
+                        var o = Opts(i);
+                        if (o == null || o.Length < 2) continue;
+                        for (int p = 0; p < o.Length; p++)
+                        {
+                            if (p == pick[i]) continue;
+                            int prev = pick[i];
+                            pick[i] = p;
+                            double v = Eval(pick);
+                            if (v > value + 1e-6) { value = v; improved = true; }
+                            else pick[i] = prev;
+                        }
+
+                    }
+
+                    if (!improved) break;
+                }
+
+                for (int i = 0; i < picks.Length; i++) picks[i] = i < reached && Opts(i) != null ? pick[i] : -1;
+            }
+
+            return (value, charges, reached);
+        }
+
+        // Anchors closer than this many placement hops (walkable) belong to one REGION.
+        private const float ExpRegionLinkHops = 2.5f;
+
+        // REGION choice. A typical Grand map splits into areas far enough apart that committing to one rules
+        // the other out (live map 2026-12-17: a south-west cluster of 8 monoliths and a north-east one, 26
+        // charges for the whole tour against a budget of 15). The nearest-neighbour tour then simply decides
+        // by geometry, half-visits the second area and wastes the tail walking there.
+        //
+        // So: group anchors into regions (single linkage over the walkable matrix, link = ExpRegionLinkHops
+        // placement hops), and price every combination of regions (every union up to 4 regions; beyond
+        // that, each region alone and all of them) with its OWN best order -- a tour over just those anchors,
+        // re-scored by ExpChainReorder -- using ExpOrderScore minus the opportunity cost of the charges.
+        // The best combination wins; anchors outside it stay ordinary targets (a blast can still take them,
+        // and spare charges can still reach them). Returns the order as indices into `anchors`.
+        private static List<int> ExpChooseRegion(ExpRouteInputs inp, List<int> anchors, List<int> geoFull,
+                                                 float[] ddet, float[,] dmat)
+        {
+            int m = geoFull.Count;
+            float link = ExpRegionLinkHops * Math.Max(1f, inp.EffDist);
+
+            var parent = new int[m];
+            for (int i = 0; i < m; i++) parent[i] = i;
+            int Find(int x) { while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; }
+            for (int i = 0; i < m; i++)
+                for (int j = i + 1; j < m; j++)
+                    if (dmat[i, j] <= link) parent[Find(i)] = Find(j);
+
+            var groups = new List<List<int>>();
+            var groupOf = new Dictionary<int, int>();
+            for (int i = 0; i < m; i++)
+            {
+                int r = Find(i);
+                if (!groupOf.TryGetValue(r, out var g)) { g = groups.Count; groupOf[r] = g; groups.Add(new List<int>()); }
+                groups[g].Add(i);
+            }
+
+            if (groups.Count <= 1)
+                return ExpChainReorder(inp, anchors, geoFull, ddet, dmat) ?? geoFull;
+
+            ExpLog(inp, $"--- REGIONS === {groups.Count} (anchors within {link:F0} grid walk are one region) ---");
+            for (int g = 0; g < groups.Count; g++)
+            {
+                float cx = 0f, cy = 0f; double rw = 0; float nearest = float.MaxValue;
+                foreach (var i in groups[g])
+                {
+                    cx += inp.TPos[anchors[i]].X; cy += inp.TPos[anchors[i]].Y; rw += inp.TReward[anchors[i]];
+                    nearest = Math.Min(nearest, ddet[i]);
+                }
+
+                ExpLog(inp, $"  R{g + 1}: {groups[g].Count} anchor(s) around ({cx / groups[g].Count:F0},{cy / groups[g].Count:F0}) · " +
+                            $"recipes {rw:F0} ex · {nearest:F0} grid from the detonator");
+            }
+
+            var masks = new List<int>();
+            if (groups.Count <= 4)
+            {
+                for (int mask = 1; mask < (1 << groups.Count); mask++) masks.Add(mask);
+            }
+            else
+            {
+                for (int g = 0; g < groups.Count; g++) masks.Add(1 << g);
+                masks.Add(-1);   // all of them
+            }
+
+            // Candidates are priced quietly; the winner is re-run with logging below.
+            var log = inp.Log;
+            inp.Log = null;
+            List<int>? bestOrd = null;
+            double bestJ = double.NegativeInfinity;
+            int bestMask = 0;
+            var lines = new List<string>();
+            try
+            {
+                foreach (var mask in masks)
+                {
+                    var subset = new List<int>();
+                    for (int g = 0; g < groups.Count; g++)
+                        if (mask == -1 || (mask & (1 << g)) != 0) subset.AddRange(groups[g]);
+
+                    var geo = subset.Count == m ? geoFull : ExpSubsetTour(subset, ddet, dmat);
+                    var ord = ExpChainReorder(inp, anchors, geo, ddet, dmat) ?? geo;
+                    var sc = ExpOrderScore(inp, anchors, ord, ddet, dmat);
+                    double j = sc.Value - (ExpChargeOpportunityEx * sc.Charges);
+
+                    var names = new List<string>();
+                    for (int g = 0; g < groups.Count; g++)
+                        if (mask == -1 || (mask & (1 << g)) != 0) names.Add($"R{g + 1}");
+                    lines.Add($"  {string.Join("+", names),-12} reaches {sc.Reached}/{subset.Count} · {sc.Charges} chg · " +
+                              $"{sc.Value:F0} ex ⇒ J={j:F0}");
+
+                    // Ties go to the larger set (more targets for the placer and the spares to pick from).
+                    if (j > bestJ + 1e-6 || (Math.Abs(j - bestJ) <= 1e-6 && bestOrd != null && ord.Count > bestOrd.Count))
+                    {
+                        bestJ = j; bestOrd = ord; bestMask = mask;
+                    }
+                }
+            }
+            finally
+            {
+                inp.Log = log;
+            }
+
+            foreach (var line in lines) ExpLog(inp, line);
+            var chosen = new List<string>();
+            for (int g = 0; g < groups.Count; g++)
+                if (bestMask == -1 || (bestMask & (1 << g)) != 0) chosen.Add($"R{g + 1}");
+            ExpLog(inp, $"  ⇒ CHOSEN {string.Join("+", chosen)} (J={bestJ:F0})");
+
+            // Re-run the winner's order search with logging on, so the trace shows its order decision.
+            if (log != null && bestOrd != null)
+            {
+                var subset = new List<int>(bestOrd);
+                var geo = subset.Count == m ? geoFull : ExpSubsetTour(subset, ddet, dmat);
+                ExpChainReorder(inp, anchors, geo, ddet, dmat);
+            }
+
+            return bestOrd ?? geoFull;
+        }
+
+        // Nearest-neighbour + 2-opt tour from the detonator over a SUBSET of the anchors, reusing the walkable
+        // matrix ExpTourOrder already built (no new A*). Same construction as ExpTourOrder's own tour.
+        private static List<int> ExpSubsetTour(List<int> subset, float[] ddet, float[,] dmat)
+        {
+            var left = new List<int>(subset);
+            var order = new List<int>(subset.Count);
+            int cur = -1;
+            while (left.Count > 0)
+            {
+                int bi = 0; float bd = float.MaxValue;
+                for (int k = 0; k < left.Count; k++)
+                {
+                    float d = cur < 0 ? ddet[left[k]] : dmat[cur, left[k]];
+                    if (d < bd) { bd = d; bi = k; }
+                }
+
+                cur = left[bi];
+                order.Add(cur);
+                left.RemoveAt(bi);
+            }
+
+            bool improved = true; int guard = 0;
+            while (improved && guard++ < 60)
+            {
+                improved = false;
+                for (int i = 0; i < order.Count - 1; i++)
+                {
+                    for (int k = i + 1; k < order.Count; k++)
+                    {
+                        float ab = i == 0 ? ddet[order[i]] : dmat[order[i - 1], order[i]];
+                        float ac = i == 0 ? ddet[order[k]] : dmat[order[i - 1], order[k]];
+                        bool hasD = k + 1 < order.Count;
+                        float cd = hasD ? dmat[order[k], order[k + 1]] : 0f;
+                        float bd = hasD ? dmat[order[i], order[k + 1]] : 0f;
+                        if (ac + bd + 1e-3f < ab + cd)
+                        {
+                            order.Reverse(i, k - i + 1);
+                            improved = true;
+                        }
+                    }
+                }
+            }
+
+            return order;
+        }
+
+        // Decision trace for the chosen spine order: each remnant reached within the budget, in detonation
+        // order, with what it runs (own runes left to right), what it inherits and propagates, and the value
+        // ExpRemnantChainValue gives it there. This is what lets a plan be checked against the remnant-farming
+        // rules by eye ("why is the 6-socket one last", "why was this Opulent taken so late").
+        private static void ExpLogRemnantOrder(ExpRouteInputs inp, List<int> anchors, List<int> ord,
+                                               float[] ddet, float[,] dmat, float effDist)
+        {
+            static string Name(int id) => id >= 0 && id < AllRuneNames.Length ? AllRuneNames[id] : "?";
+            static string Names(ulong mask)
+            {
+                var list = new List<string>();
+                for (int i = 0; i < 64; i++) if ((mask & (1UL << i)) != 0) list.Add(Name(i));
+                return list.Count == 0 ? "-" : string.Join("+", list);
+            }
+
+            ExpLog(inp, "--- REMNANTS in detonation order (within budget) --- pos · sockets · recipe runes · inherits → propagates · value");
+            var picks = new int[ord.Count];
+            ExpOrderScore(inp, anchors, ord, ddet, dmat, picks);
+            ulong inherited = 0UL;
+            int completed = 0;
+            float walked = 0f;
+            for (int i = 0; i < ord.Count; i++)
+            {
+                walked += i == 0 ? ddet[ord[0]] : dmat[ord[i - 1], ord[i]];
+                if (Math.Max(1, (int)Math.Ceiling(walked / effDist)) > inp.Budget) break;
+                int t = anchors[ord[i]];
+                if (inp.TSockets[t] <= 0) continue;
+
+                var own = inp.TOwnRunes[t];
+                bool bugged = inp.TBugged[t];
+                int rid = inp.TRuneId[t];
+                double reward = inp.TReward[t];
+                string recipe = string.Empty;
+                if (picks[i] >= 0 && inp.TOptions[t] is { } opts)
+                {
+                    var o = opts[picks[i]];
+                    own = o.Runes; bugged = o.Bugged; rid = o.PropRune; reward = o.Reward;
+                    recipe = $" {o.Id} (1 of {opts.Length})";
+                }
+
+                double packs = ExpRemnantChainValue(own, inp.TSockets[t], bugged, inherited,
+                    completed, inp.RuneUplift, inp.PowerFactor, inp.RarityPerRemnant, inp.BuggedComboSockets);
+                string ownTxt = own is { Length: > 0 } ? string.Join(",", Array.ConvertAll(own, Name)) : "(recipe unknown)";
+                ExpLog(inp, $"  {completed + 1,2}. ({inp.TPos[t].X:F0},{inp.TPos[t].Y:F0}) [{inp.TSockets[t]}]{recipe} {ownTxt}" +
+                            (bugged ? " BUGGED" : string.Empty) +
+                            $" · inherits {Names(inherited)} → {(rid >= 0 ? Name(rid) : "-")}" +
+                            $" · {packs:F1} packs = {packs * inp.ChainBaseEx:F0} ex (rarity +{inp.RarityPerRemnant * completed * 100:F0}%)" +
+                            $" · recipe {reward:F0} ex");
+                completed++;
+                if (rid >= 0 && rid < 64) inherited |= 1UL << rid;
+            }
         }
 
         // FULL route on the in-game LARGE map (Tab): white dot = anchor, gold line = order, blue numbered
@@ -4465,6 +5051,15 @@ namespace RunecraftHelper
                 this.LaunchRouteCompute(routeFp);
             }
 
+            // A reroll re-plans by itself: once a plan exists, a change in what the monoliths run (and only
+            // that -- the signature carries nothing else) relaunches the planner. Same preconditions as the
+            // hotkey above; LaunchRouteCompute is a no-op while a plan is cooking, and the next frame retries.
+            else if (s.ExpAutoReplanOnReroll && this.expRouteFingerprint.Length > 0 && !this.expComputing &&
+                     this.expPlannedRecipeSig.Length > 0 && this.ExpMonolithRecipeSignature() != this.expPlannedRecipeSig)
+            {
+                this.LaunchRouteCompute(routeFp);
+            }
+
             ImGui.SetNextWindowSize(new Vector2(340f, 0f), ImGuiCond.FirstUseEver);
             if (!ImGui.Begin(this.Loc.Title("exp.planner_title", "Expedition Planner", "RunecraftExpeditionPlanner")))
             {
@@ -4554,8 +5149,55 @@ namespace RunecraftHelper
             float effRadius = this.ExpBaseBlastRadius() * (1f + (s.ExpBlastRadiusPct / 100f));
             ImGui.TextDisabled(this.LF("exp.eff_values", "→ distance {0:F0} grid · radius {1:F0} grid · {2} base  (auto each map)",
                 effDist, effRadius, this.ExpCurrentIsGrand() ? this.L("exp.base_grand", "Grand") : this.L("exp.base_normal", "normal")));
+            ImGui.SetNextItemWidth(160f);
+            ImGui.SliderInt(this.L("exp.cover_margin", "Placement tolerance (% of radius)"), ref s.ExpCoverMarginPct, 0, 40);
 
             ImGui.SeparatorText(this.L("exp.targets_to_route", "Targets to route"));
+
+            // Playstyle: how the dig is valued. Auto picks by map type and says which one it picked.
+            int style = (int)s.ExpPlaystyle;
+            string styles = this.L("exp.style_auto", "Auto") + "\0" +
+                            this.L("exp.style_small", "Small map (5 charges)") + "\0" +
+                            this.L("exp.style_relic", "Grand: relic farming") + "\0" +
+                            this.L("exp.style_rush", "Grand: rush") + "\0";
+            ImGui.SetNextItemWidth(200f);
+            if (ImGui.Combo(this.L("exp.style", "Playstyle"), ref style, styles)) s.ExpPlaystyle = (ExpPlaystyle)style;
+            if (s.ExpPlaystyle == ExpPlaystyle.Auto)
+            {
+                ImGui.SameLine();
+                ImGui.TextDisabled(this.ExpEffectivePlaystyle() == ExpPlaystyle.RelicFarm
+                    ? this.L("exp.style_relic", "Grand: relic farming")
+                    : this.L("exp.style_small", "Small map (5 charges)"));
+            }
+
+            // The relic-farming plan found no rune worth farming: suggest rushing (user request 2026-12-17).
+            if (this.expRoute.Count > 0 && this.expPlanStyle == ExpPlaystyle.RelicFarm &&
+                this.ExpEffectivePlaystyle() == ExpPlaystyle.RelicFarm &&
+                this.expPlanRemnants > 0 && this.expPlanRuneUplift < ExpRushSuggestUplift)
+            {
+                ImGui.TextColored(new Vector4(1f, 0.6f, 0.2f, 1f),
+                    this.LF("exp.rush_suggest", "Runes on this map are weak (+{0:0}% loot): consider Rush",
+                        this.expPlanRuneUplift * 100.0));
+                ImGui.SameLine();
+                if (ImGui.SmallButton(this.L("exp.rush_switch", "Switch to Rush")))
+                {
+                    s.ExpPlaystyle = ExpPlaystyle.Rush;
+                    this.LaunchRouteCompute(this.BuildRouteFingerprint());
+                }
+            }
+
+
+            if (this.ExpEffectivePlaystyle() == ExpPlaystyle.Rush)
+            {
+                ImGui.SetNextItemWidth(120f);
+                ImGui.InputFloat(this.L("exp.rush_chest", "Chest (ex)"), ref s.ExpRushChestEx, 1f, 10f, "%.0f");
+                ImGui.SetNextItemWidth(120f);
+                ImGui.InputFloat(this.L("exp.rush_logbook_chest", "Logbook chest (ex)"), ref s.ExpRushLogbookChestEx, 1f, 10f, "%.0f");
+                if (s.ExpRushChestEx < 0f) s.ExpRushChestEx = 0f;
+                if (s.ExpRushLogbookChestEx < 0f) s.ExpRushLogbookChestEx = 0f;
+            }
+
+            ImGui.Checkbox(this.L("exp.auto_replan_reroll", "Re-plan after a reroll"), ref s.ExpAutoReplanOnReroll);
 
             ImGui.InputFloat(this.L("exp.monolith_min", "Monolith min (ex)"), ref s.ExpMonolithMinEx, 1f, 10f, "%.0f");
             if (s.ExpMonolithMinEx < 0f) s.ExpMonolithMinEx = 0f;

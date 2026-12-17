@@ -1,4 +1,5 @@
 {
+  "plugin.description": "Prices Runeshape rewards and plans Monolith, Expedition, and rune-chain routes.",
   "settings.intro": "RunecraftHelper: while the in-game Runeshape Combinations panel is open, the poe.ninja Exalted price is drawn on the right edge of each visible reward row. The reward name shown is the game's own (any client language).",
   "settings.poeninja": "poe.ninja settings",
   "settings.league": "League",
@@ -132,5 +133,25 @@
   "exp.props_path_tip": "Any part of the entity path, case-insensitive.\nThe tileset prefix differs per map, so match the leaf: \"ExplodingFill\".",
   "exp.props_radius_tip": "Blast radius in grid units (our own charge is 30 normal / 37 Grand).\nToo large and the plan promises coverage the dig will not deliver.",
   "exp.props_remove": "remove",
-  "exp.props_add": "Add prop rule"
+  "exp.props_add": "Add prop rule",
+  "runechain.rarity_per_remnant": "Rarity per completed remnant",
+  "runechain.bugged_sockets": "Bugged combinations count as sockets",
+  "mono.reroll_tag": "[roll]",
+  "mono.reroll_bugged": "bugged combination",
+  "mono.reroll_cheap": "best reward under {0:0.#} div",
+  "mono.reroll_advice": "Reroll advice",
+  "mono.reroll_below": "Roll when best reward is under (div)",
+  "mono.reroll_keep": "Never roll away these runes",
+  "exp.style": "Playstyle",
+  "exp.style_auto": "Auto",
+  "exp.style_small": "Small map (5 charges)",
+  "exp.style_relic": "Grand: relic farming",
+  "exp.style_rush": "Grand: rush",
+  "exp.rush_chest": "Chest (ex)",
+  "exp.rush_logbook_chest": "Logbook chest (ex)",
+  "exp.auto_replan_reroll": "Re-plan after a reroll",
+  "mono.reroll_max_sockets": "Only up to sockets",
+  "exp.rush_suggest": "Runes on this map are weak (+{0:0}% loot): consider Rush",
+  "exp.rush_switch": "Switch to Rush",
+  "exp.cover_margin": "Placement tolerance (% of radius)"
 }
